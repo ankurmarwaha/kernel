@@ -8,6 +8,9 @@
   const IN_CLAUDE = typeof window.claude?.use === "function";
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm";
   const MODEL = "claude-opus-5-5";
+  // Set after deploying /worker (see worker/README.md), e.g. "https://kernel-beta.yourname.workers.dev"
+  const BETA_SERVER = "";
+  const APP_URL = "https://ankurmarwaha.github.io/kernel/";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -65,7 +68,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     onboarded: false, interests: [], goal: 5, theme: "system",
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
-    categories: [], books: [], booksDone: {}, bookChecks: {}
+    categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false
   });
   let S = defaults();
   try {
@@ -96,7 +99,35 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     id: b.id + "-" + i, topic: b.category, title: x.title, body: x.body,
     source: `Book · ${b.title}${b.author ? " by " + b.author : ""}`, book: b.id
   }));
-  const allIdeas = () => [...S.mine, ...S.books.flatMap(bookIdeas), ...SAMPLE];
+  // ---------- starter library (library/*.json, written ahead of time, no API calls) ----------
+  const LIB_FILES = ["library/investing.json", "library/brain-habits.json", "library/time-management.json", "library/self-help.json"];
+  let LIB = [], libLoaded = false;
+  // Library books are shared read-only data. Chapter lists and summaries a person adds are kept in S.libState.
+  function wrapLib(raw) {
+    const o = { ...raw };
+    delete o.chapters; delete o.chapterSums;
+    const st = () => (S.libState[raw.id] ||= {});
+    Object.defineProperty(o, "chapters", {
+      enumerable: true, configurable: false,
+      get: () => { const s = S.libState[raw.id]; return s && "chapters" in s ? s.chapters : raw.chapters; },
+      set: (v) => { st().chapters = v; }
+    });
+    Object.defineProperty(o, "chapterSums", {
+      enumerable: true, configurable: false,
+      get: () => { const s = st(); if (!s.chapterSums) s.chapterSums = JSON.parse(JSON.stringify(raw.chapterSums || {})); return s.chapterSums; },
+      set: (v) => { st().chapterSums = v; }
+    });
+    return o;
+  }
+  async function loadLibrary() {
+    try {
+      const parts = await Promise.all(LIB_FILES.map(f => fetch(f).then(r => r.ok ? r.json() : []).catch(() => [])));
+      LIB = parts.flat().filter(b => b && b.id && Array.isArray(b.ideas)).map(b => wrapLib({ ...b, category: renameTopic(b.category) }));
+    } catch (e) { LIB = []; }
+    libLoaded = true; render();
+  }
+  const allBooks = () => [...S.books, ...LIB];
+  const allIdeas = () => [...S.mine, ...allBooks().flatMap(bookIdeas), ...SAMPLE];
   const ideaById = (id) => allIdeas().find(i => i.id === id);
   const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -174,9 +205,9 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
   const readSecs = (idea) => Math.max(10, Math.round((idea.title + " " + idea.body).split(/\s+/).length / 200 * 60 / 5) * 5);
 
-  async function shareIdea(idea) {
+  async function shareIdea(idea, copyOnly) {
     const text = `${idea.title}\n\n${idea.body}\n\n${idea.source || ""}`.trim();
-    if (!IN_CLAUDE && navigator.share) {
+    if (!copyOnly && !IN_CLAUDE && navigator.share) {
       try { await navigator.share({ title: idea.title, text }); return; } catch (e) { if (e?.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(text); toast("Copied to clipboard"); }
@@ -207,7 +238,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
           armed = true; const b = e.currentTarget; b.style.color = "var(--warn)"; b.style.borderColor = "var(--warn)"; b.title = "Tap again to delete"; toast("Tap the bin again to delete");
           setTimeout(() => { armed = false; b.style.color = ""; b.style.borderColor = ""; }, 3000);
         } }, icon("trash")) : null,
-        h("button", { class: "icon-btn only", "aria-label": "Share idea", title: "Share", onclick: () => shareIdea(idea) }, icon("share")),
+        h("button", { class: "icon-btn only", "aria-label": "Share idea", title: "Share", onclick: () => openShareSheet(idea) }, icon("share")),
         h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(idea.id); buzz(10); render(); } }, icon("check"), read ? "Read" : "Mark read"),
         h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id) }, icon("stash"), stashed ? "Stashed" : "Stash")
       )
@@ -274,7 +305,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         stage.replaceChildren(h("div", { class: "focus-done" },
           h("div", { class: "big" }, readToday() >= S.goal ? "Goal met" : "Nice"),
           h("p", { class: "lede", style: "margin:0;text-align:center" }, `You read ${deck.length} idea${deck.length === 1 ? "" : "s"}. ${readToday()} of ${S.goal} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`),
-          h("button", { class: "btn", onclick: close }, "Back to feed")));
+          h("button", { class: "btn", onclick: close }, "Back to feed"),
+          h("button", { class: "btn ghost", onclick: () => openFeedback("reader-done") }, "Tell us how it went")));
         actions.replaceChildren();
         return;
       }
@@ -290,7 +322,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       stage.replaceChildren(c);
       actions.replaceChildren(
         h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id, () => draw()) }, icon("stash"), stashed ? "Stashed" : "Stash"),
-        h("button", { class: "icon-btn only", style: "width:48px", "aria-label": "Share idea", onclick: () => shareIdea(idea) }, icon("share")),
+        h("button", { class: "icon-btn only", style: "width:48px", "aria-label": "Share idea", onclick: () => openShareSheet(idea) }, icon("share")),
         h("button", { class: "btn", onclick: () => { buzz(10); go(1); } }, idx === deck.length - 1 ? "Finish" : "Got it, next", icon("right")),
         h("div", { class: "swipe-hint" }, "Swipe left for next, right to go back"));
     }
@@ -339,7 +371,11 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     auth: "Your API key was rejected. Check it in Settings.",
     credit: "Your Anthropic account is out of credit or over its spending limit.",
     network: "Couldn't reach Claude. Check your connection and try again.",
-    no_key: "Add your Anthropic API key in Settings to use Claude.",
+    no_key: "Add your invite code or an Anthropic API key in Settings to use Claude.",
+    invite_invalid: "That invite code isn't working. Check it in Settings, or ask the person who invited you.",
+    beta_limit: "You've reached today's beta limit. It resets tomorrow.",
+    beta_busy: "The beta has reached its limit for today. Try again tomorrow.",
+    too_long: "That text is too long for the beta. Paste a shorter section.",
     unavailable: "AI extraction isn't available here."
   };
 
@@ -377,13 +413,37 @@ ${text}
   let sdkP = null;
   const getSdk = () => (sdkP ||= import(SDK_URL).catch((e) => { sdkP = null; throw e; }));
 
-  // One Claude call that returns parsed JSON. Inside Claude: the viewer's account. Installed: the owner's API key.
-  async function runClaude(prompt, signal) {
+  // Beta server (Cloudflare Worker in /worker). Friends with an invite code use it, so they need no API key.
+  const aiReady = () => IN_CLAUDE || !!S.apiKey || (!!BETA_SERVER && !!S.inviteCode);
+
+  async function runViaBeta(prompt, signal, kind) {
+    let res;
+    try {
+      res = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/claude", {
+        method: "POST", signal,
+        headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode },
+        body: JSON.stringify({ kind, prompt })
+      });
+    } catch (e) {
+      if (signal.aborted || e?.name === "AbortError") throw { code: "cancelled" };
+      throw { code: "network" };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || data?.error) throw { code: data?.error?.code || (res.status === 401 ? "invite_invalid" : res.status === 429 ? "beta_limit" : "upstream"), message: data?.error?.message };
+    if (typeof data?.text !== "string" || !data.text.trim()) throw { code: "empty_completion" };
+    return parseJsonLoose(data.text);
+  }
+
+  // One Claude call that returns parsed JSON. Inside Claude: the viewer's account.
+  // Installed: the owner's own API key if saved, otherwise the beta server with an invite code.
+  async function runClaude(prompt, signal, kind = "extract") {
     if (IN_CLAUDE) {
       const sample = await getSample();
       if (!sample) throw { code: "unavailable" };
       return await sample.json(prompt, { signal });
     }
+    if (!S.apiKey && BETA_SERVER && S.inviteCode) return runViaBeta(prompt, signal, kind);
     if (!S.apiKey) throw { code: "no_key" };
     let mod;
     try { mod = await getSdk(); } catch (e) { throw { code: "network" }; }
@@ -424,7 +484,7 @@ ${text}
     const ideas = orderedIdeas(pool);
     const unread = ideas.filter(i => !S.read[i.id]);
     const done = Math.min(readToday(), S.goal);
-    const chips = ["All", ...(S.books.length ? ["From books"] : []), ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
+    const chips = ["All", ...(allBooks().length ? ["From books"] : []), ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
     if (!chips.includes(topicFilter)) topicFilter = "All";
     const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
@@ -457,7 +517,7 @@ ${text}
     busy = true; statusErr = false; statusMsg = "Reading and pulling out the key ideas. This can take up to a minute."; preview = []; render();
     ctl = new AbortController();
     try {
-      const out = await runClaude(buildPrompt(draft.title.trim(), text.slice(0, 20000)), ctl.signal);
+      const out = await runClaude(buildPrompt(draft.title.trim(), text.slice(0, 20000)), ctl.signal, "extract");
       const arr = Array.isArray(out) ? out : (Array.isArray(out?.ideas) ? out.ideas : []);
       const stamp = Date.now();
       preview = arr.filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 8).map((x, i) => ({
@@ -482,13 +542,13 @@ ${text}
     const counter = h("span", { class: "hint" }, `${draft.text.length.toLocaleString()} characters · up to 20,000 are read`);
     const textIn = h("textarea", { id: "srcText", placeholder: "Paste an article, transcript or your reading notes…", oninput: (e) => { draft.text = e.target.value; counter.textContent = `${draft.text.length.toLocaleString()} characters · up to 20,000 are read`; } });
     textIn.value = draft.text;
-    const needsKey = !IN_CLAUDE && !S.apiKey;
+    const needsKey = !aiReady();
     return [
       h("h1", { class: "view-title" }, "Extract ideas"),
       h("p", { class: "lede" }, "Paste something you read. Claude pulls out the key ideas as short cards you can keep."),
       needsKey ? h("div", { class: "notice" },
-        h("span", null, "To use AI extraction in the installed app, add your Anthropic API key. It stays on this device."),
-        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add API key"))) : null,
+        h("span", null, "To extract ideas with Claude, add the invite code you were given, or your own Anthropic API key."),
+        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add invite code"))) : null,
       h("label", { class: "field", for: "srcTitle" }, "Source title", titleIn),
       h("label", { class: "field", for: "srcText" }, "Text", textIn, counter),
       h("div", { class: "row" },
@@ -575,8 +635,8 @@ ${text}
   // ---------- books: 5-minute summaries ----------
   const bookForm = { title: "", author: "", category: "auto", notes: "" };
   let bookBusy = false, bookCtl = null, bookStatus = "", bookErr = false, bookTimer = null, bookStart = 0;
-  let suggestCat = null, suggestions = [], suggestBusy = false, suggestStatus = "", shelfFilter = "All";
-  const bookById = (id) => S.books.find(b => b.id === id);
+  let suggestCat = null, suggestions = [], suggestBusy = false, suggestStatus = "", shelfFilter = "All", libFilter = "All";
+  const bookById = (id) => allBooks().find(b => b.id === id);
   const wordCount = (b) => [b.overview, ...(b.ideas || []).flatMap(x => [x.title, x.body]), ...(b.actions || []), b.whoFor, b.critique].join(" ").split(/\s+/).filter(Boolean).length;
   const bookMinutes = (b) => Math.max(1, Math.round(wordCount(b) / 220));
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -609,7 +669,7 @@ Aim for 1,000 to 1,200 words in total so it reads in about 5 minutes.`;
   }
 
   function suggestPrompt(cat) {
-    const have = S.books.map(b => `${b.title} (${b.author})`).join("; ");
+    const have = allBooks().map(b => `${b.title} (${b.author})`).join("; ");
     return `Suggest 6 real, well-regarded nonfiction books for someone who wants to learn about "${cat}".
 Mix classics with a couple of newer titles. Only suggest books you are sure exist, with the correct author.
 ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply with only a JSON array of objects: [{"title": "...", "author": "...", "year": 2018, "why": "<what the reader will get from it, at most 20 words>"}]`;
@@ -619,14 +679,14 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
   async function summarizeBook() {
     if (bookBusy) return;
     if (bookForm.title.trim().length < 2) { bookStatus = "Type the book's title first."; bookErr = true; render(); return; }
-    const dup = S.books.find(b => norm(b.title) === norm(bookForm.title) && !bookForm.notes.trim());
+    const dup = allBooks().find(b => norm(b.title) === norm(bookForm.title) && !bookForm.notes.trim());
     if (dup) { location.hash = "#book-" + dup.id; toast("You already have this book"); return; }
     bookBusy = true; bookErr = false; bookStart = Date.now();
     const tick = () => { bookStatus = `Claude is reading up on “${bookForm.title.trim()}” and writing your summary… ${Math.round((Date.now() - bookStart) / 1000)}s`; const el = document.getElementById("bookStatus"); if (el) el.textContent = bookStatus; };
     tick(); render(); bookTimer = setInterval(tick, 1000);
     bookCtl = new AbortController();
     try {
-      const out = await runClaude(bookPrompt(bookForm), bookCtl.signal);
+      const out = await runClaude(bookPrompt(bookForm), bookCtl.signal, "book");
       if (!out || out.known === false) {
         bookErr = true;
         bookStatus = `Claude doesn't know this book well enough to summarize it${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Check the title and author, or paste some notes or a chapter in “Add your own notes”.`;
@@ -664,7 +724,7 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
   async function suggestBooks(cat) {
     suggestCat = cat; suggestions = []; suggestBusy = true; suggestStatus = `Finding books on ${cat}…`; render();
     try {
-      const out = await runClaude(suggestPrompt(cat), new AbortController().signal);
+      const out = await runClaude(suggestPrompt(cat), new AbortController().signal, "suggest");
       suggestions = (Array.isArray(out) ? out : []).filter(x => x && typeof x.title === "string").slice(0, 8)
         .map(x => ({ title: cleanStr(x.title, 160), author: cleanStr(x.author, 120), year: Number.isFinite(x.year) ? x.year : null, why: cleanStr(x.why, 200) }));
       suggestStatus = suggestions.length ? "" : "No suggestions came back. Try again.";
@@ -673,9 +733,9 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
     } finally { suggestBusy = false; render(); }
   }
 
-  function cover(b, big) {
+  function cover(b, big, tile) {
     const hue = hash(b.title) % 360;
-    return h("div", { class: "cover" + (big ? " big" : ""), style: `--h:${hue}`, "aria-hidden": "true" },
+    return h("div", { class: "cover" + (big ? " big" : "") + (tile ? " tile" : ""), style: `--h:${hue}`, "aria-hidden": "true" },
       h("span", { class: "cover-title" }, b.title), big && b.author ? h("span", { class: "cover-author" }, b.author) : null);
   }
 
@@ -687,7 +747,7 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
     catSel.value = bookForm.category;
     const notesIn = h("textarea", { id: "bookNotes", placeholder: "Paste your highlights, notes or a chapter. Claude will base the summary on them.", style: "min-height:120px", oninput: (e) => bookForm.notes = e.target.value });
     notesIn.value = bookForm.notes;
-    const needsKey = !IN_CLAUDE && !S.apiKey;
+    const needsKey = !aiReady();
     const cats = ["All", ...TOPICS.filter(t => S.books.some(b => b.category === t))];
     if (!cats.includes(shelfFilter)) shelfFilter = "All";
     const shelf = S.books.filter(b => shelfFilter === "All" || b.category === shelfFilter);
@@ -695,8 +755,8 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
       h("h1", { class: "view-title" }, "Books"),
       h("p", { class: "lede" }, "Get the key ideas of any nonfiction book in about 5 minutes."),
       needsKey ? h("div", { class: "notice" },
-        h("span", null, "Book summaries are written by Claude. Add your Anthropic API key to use them in the installed app."),
-        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add API key"))) : null,
+        h("span", null, "The Kernel library below is free to read. To summarize other books with Claude, add the invite code you were given, or your own Anthropic API key."),
+        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add invite code"))) : null,
       h("section", { class: "group", "aria-label": "Summarize a book" },
         h("h3", null, "Summarize a book"),
         h("label", { class: "field", for: "bookTitle", style: "margin:0" }, "Title", titleIn),
@@ -714,14 +774,25 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
         TOPICS.map(t => h("button", { class: "chip", "aria-pressed": String(suggestCat === t), disabled: suggestBusy || needsKey, onclick: () => suggestBooks(t) }, t))),
       suggestStatus ? h("div", { class: "status", role: "status" }, suggestStatus) : null,
       suggestions.length ? h("div", { class: "suggest-list" }, suggestions.map(s => {
-        const have = S.books.find(b => norm(b.title) === norm(s.title));
+        const have = allBooks().find(b => norm(b.title) === norm(s.title));
         return h("div", { class: "suggest" },
           h("div", { class: "suggest-meta" }, h("b", null, s.title), h("span", { class: "hint" }, [s.author, s.year].filter(Boolean).join(" · ")), s.why ? h("span", { class: "hint" }, s.why) : null),
           have ? h("a", { class: "btn ghost", href: "#book-" + have.id }, "Open")
                : h("button", { class: "btn ghost", disabled: bookBusy, onclick: () => { Object.assign(bookForm, { title: s.title, author: s.author, category: suggestCat || "auto", notes: "" }); window.scrollTo(0, 0); summarizeBook(); } }, "Summarize"));
       })) : null,
 
-      h("h2", { class: "sub" }, `Your library${S.books.length ? ` (${S.books.length})` : ""}`),
+      LIB.length ? [
+        h("h2", { class: "sub" }, `Kernel library (${LIB.length})`),
+        h("p", { class: "hint", style: "margin:-4px 0 10px" }, "Ready-made summaries of popular books. No API key needed."),
+        h("div", { class: "chips", role: "toolbar", "aria-label": "Filter Kernel library" },
+          ["All", ...TOPICS.filter(t => LIB.some(b => b.category === t))].map(t => h("button", { class: "chip", "aria-pressed": String(libFilter === t), onclick: () => { libFilter = t; render(); } }, t))),
+        h("div", { class: "lib-grid" }, LIB.filter(b => libFilter === "All" || b.category === libFilter).map(b => h("a", { class: "lib-tile", href: "#book-" + b.id },
+          cover(b, false, true),
+          h("b", null, b.title), h("span", { class: "hint" }, b.author),
+          S.booksDone[b.id] ? h("span", { class: "done-tag", style: "justify-self:start" }, "Finished") : (b.chapters?.list?.length ? h("span", { class: "shelf-tags" }, "Chapters") : null))))
+      ] : (libLoaded ? null : h("p", { class: "hint" }, "Loading the Kernel library…")),
+
+      h("h2", { class: "sub" }, `Your summaries${S.books.length ? ` (${S.books.length})` : ""}`),
       S.books.length > 1 ? h("div", { class: "chips", role: "toolbar", "aria-label": "Filter library" },
         cats.map(t => h("button", { class: "chip", "aria-pressed": String(shelfFilter === t), onclick: () => { shelfFilter = t; render(); } }, t))) : null,
       shelf.length ? h("div", { class: "shelf" }, shelf.map(b => h("a", { class: "shelf-row", href: "#book-" + b.id },
@@ -729,7 +800,7 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
         h("span", { class: "meta" }, h("b", null, b.title), h("span", { class: "hint" }, b.author || ""),
           h("span", { class: "shelf-tags" }, `${b.category} · ${bookMinutes(b)} min`, S.booksDone[b.id] ? h("span", { class: "done-tag" }, "Finished") : null)),
         icon("right"))))
-        : h("div", { class: "empty" }, "No books yet. Type a title above, or tap a category to get suggestions.")
+        : h("div", { class: "empty" }, "Books you summarize with Claude appear here. Type a title above, or tap a category to get suggestions.")
     ];
   }
 
@@ -783,7 +854,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     Object.assign(CH, { bookId: b.id, busy: true, err: false, ctl: new AbortController() });
     chStartTimer("Looking up the chapters…"); render();
     try {
-      const out = await runClaude(chapterListPrompt(b), CH.ctl.signal);
+      const out = await runClaude(chapterListPrompt(b), CH.ctl.signal, "chapters");
       if (!out || out.known === false) { CH.err = true; CH.status = `Claude isn't sure of this book's chapters${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}.`; return; }
       const list = (Array.isArray(out.chapters) ? out.chapters : []).filter(c => c && typeof c.title === "string" && c.title.trim()).slice(0, 80)
         .map(c => ({ label: cleanStr(c.label, 40), title: cleanStr(c.title, 160), gist: cleanStr(c.gist, 200) }));
@@ -801,7 +872,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     Object.assign(CH, { bookId: b.id, idx, depth, busy: true, err: false, ctl: new AbortController() });
     chStartTimer(depth === "deep" ? "Writing a deep dive of this chapter. This can take a minute or two…" : "Summarizing this chapter…"); render();
     try {
-      const out = await runClaude(chapterPrompt(b, c, depth, CH.ownText), CH.ctl.signal);
+      const out = await runClaude(chapterPrompt(b, c, depth, CH.ownText), CH.ctl.signal, depth === "deep" ? "deep" : "chapter");
       if (!out || out.known === false) {
         CH.err = true;
         CH.status = `Claude doesn't know this chapter well enough${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Paste the chapter text from your copy under “Use my own copy” and try again.`;
@@ -856,7 +927,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const mine = CH.bookId === b.id;
     const busyHere = mine && CH.busy;
     const statusEl = h("div", { class: "status" + (mine && CH.err ? " err" : ""), id: "chStatus", role: "status", style: "margin:0" }, mine ? CH.status : "");
-    const needsKey = !IN_CLAUDE && !S.apiKey;
+    const needsKey = !aiReady();
     if (!b.chapters?.list?.length) {
       return h("section", { class: "group chapters", id: "chapters", "aria-label": "Chapters" },
         h("h3", null, "Chapters"),
@@ -864,7 +935,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("div", { class: "row" },
           h("button", { class: "btn ghost", disabled: CH.busy || needsKey, onclick: () => findChapters(b) }, busyHere ? "Finding chapters…" : "Find chapters"),
           busyHere ? h("button", { class: "btn ghost", onclick: () => CH.ctl?.abort() }, "Stop") : null),
-        needsKey ? h("span", { class: "hint" }, "Add your API key in Settings first.") : null,
+        needsKey ? h("span", { class: "hint" }, "Add your invite code or API key in Settings first.") : null,
         statusEl);
     }
     if (!mine) Object.assign(CH, { bookId: b.id, idx: 0, status: "", err: false, ownText: "" });
@@ -878,7 +949,9 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       list.map((ch, i) => {
         const have = (b.chapterSums || {})[i];
         const mark = S.read[chKey(b, i)] ? " ✓" : have ? " •" : "";
-        return h("option", { value: String(i) }, `${i + 1}. ${ch.title}${mark}`);
+        const num = /^chapter\s+(\d+)/i.exec(ch.label || "");
+        const name = num ? `${num[1]}. ${ch.title}` : !ch.label ? `${i + 1}. ${ch.title}` : ch.label === ch.title ? ch.label : `${ch.label}: ${ch.title}`;
+        return h("option", { value: String(i) }, name + mark);
       }));
     sel.value = String(idx);
     const ownIn = h("textarea", { id: "chOwn", placeholder: "Paste the chapter text from your own ebook or notes. It stays on this device and is only sent to Claude for this summary.", style: "min-height:110px", oninput: (e) => CH.ownText = e.target.value });
@@ -909,11 +982,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("details", { class: "more" }, h("summary", null, "Wrong chapter list?"),
         h("div", { class: "row", style: "margin-top:10px" },
           h("span", { class: "hint", style: "flex:1;min-width:0" }, "Chapter titles come from Claude's knowledge and may differ from your edition."),
-          h("button", { class: "btn ghost", disabled: CH.busy, onclick: () => { delete b.chapters; delete b.chapterSums; save(); CH.idx = 0; findChapters(b); } }, "Look up again"))));
+          h("button", { class: "btn ghost", disabled: CH.busy, onclick: () => { b.chapters = undefined; b.chapterSums = {}; save(); CH.idx = 0; findChapters(b); } }, "Look up again"))));
   }
 
   function viewBook(id) {
     const b = bookById(id);
+    if (!b && id.startsWith("lib-") && !libLoaded) return [h("a", { class: "back", href: "#books" }, "← Books"), h("p", { class: "hint" }, "Loading…")];
     if (!b) return [h("a", { class: "back", href: "#books" }, "← Books"), h("div", { class: "empty" }, "This book isn't in your library any more.")];
     const ideas = bookIdeas(b);
     const done = !!S.booksDone[b.id];
@@ -973,7 +1047,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("p", { class: "hint", style: "margin-top:22px" }, b.fromNotes
         ? "Summary written by Claude from your notes and its knowledge of the book. It may contain mistakes."
         : "Summary written by Claude from its knowledge of the book. It may contain mistakes, so check anything important against the book."),
-      h("div", { class: "row", style: "margin-top:8px" },
+      b.library ? null : h("div", { class: "row", style: "margin-top:8px" },
         h("button", { class: "btn danger", onclick: (e) => {
           if (!delArmed) { delArmed = true; e.currentTarget.textContent = "Tap again to remove this book"; return; }
           S.books = S.books.filter(x => x.id !== b.id);
@@ -983,6 +1057,149 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           save(); toast("Book removed"); location.hash = "#books";
         } }, icon("trash"), "Remove book"))
     ];
+  }
+
+  // ---------- share an idea as an image ----------
+  function wrapLines(ctx, text, maxW) {
+    const words = String(text).split(/\s+/); const lines = []; let line = "";
+    for (const w of words) {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  async function ideaImage(idea) {
+    const W = 1080, H = 1350, P = 96;
+    try {
+      await Promise.all(['800 72px "Bricolage Grotesque"', '400 40px "Source Serif 4"', '500 28px "IBM Plex Mono"'].map(f => document.fonts.load(f)));
+    } catch (e) {}
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#18223a"; ctx.fillRect(0, 0, W, H);
+    // brand mark
+    ctx.save(); ctx.translate(P + 18, P + 14); ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = "#ffe15a"; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(-16, 0, 16, 16); ctx.restore();
+    ctx.fillStyle = "#ffffff"; ctx.font = '800 40px "Bricolage Grotesque", "Segoe UI", sans-serif'; ctx.textBaseline = "middle";
+    ctx.fillText("Kernel", P + 50, P + 16);
+    // topic
+    ctx.fillStyle = "#9aa3ba"; ctx.font = '500 26px "IBM Plex Mono", Consolas, monospace';
+    ctx.fillText(String(idea.topic || "").toUpperCase(), P, P + 110);
+    // title with highlighter
+    ctx.textBaseline = "alphabetic";
+    let size = 76, titleLines;
+    do { ctx.font = `800 ${size}px "Bricolage Grotesque", "Segoe UI", sans-serif`; titleLines = wrapLines(ctx, idea.title, W - 2 * P); size -= 4; } while (titleLines.length > 4 && size > 48);
+    const lh = (size + 4) * 1.18; let y = P + 200;
+    for (const l of titleLines) {
+      const w = ctx.measureText(l).width;
+      const fs = size + 4;
+      ctx.fillStyle = "#ffe15a"; ctx.globalAlpha = .9; ctx.fillRect(P - 6, y - fs * .32, w + 12, fs * .42); ctx.globalAlpha = 1;
+      ctx.fillStyle = "#ffffff"; ctx.fillText(l, P, y); y += lh;
+    }
+    // body
+    y += 30;
+    ctx.fillStyle = "#e8ebf3"; let bs = 40, bodyLines;
+    do { ctx.font = `400 ${bs}px "Source Serif 4", Georgia, serif`; bodyLines = wrapLines(ctx, idea.body, W - 2 * P); bs -= 2; } while (bodyLines.length * bs * 1.5 > H - y - 230 && bs > 28);
+    const blh = (bs + 2) * 1.5;
+    const maxLines = Math.floor((H - y - 220) / blh);
+    if (bodyLines.length > maxLines) { bodyLines = bodyLines.slice(0, maxLines); bodyLines[maxLines - 1] = bodyLines[maxLines - 1].replace(/\s*\S*$/, "") + "…"; }
+    for (const l of bodyLines) { ctx.fillText(l, P, y + blh * .7); y += blh; }
+    // footer
+    ctx.fillStyle = "#9aa3ba"; ctx.font = '500 26px "IBM Plex Mono", Consolas, monospace';
+    const src = String(idea.source || "").replace(/^Concept · /, "");
+    const srcLines = wrapLines(ctx, src, W - 2 * P).slice(0, 2);
+    srcLines.forEach((l, i) => ctx.fillText(l, P, H - P - 70 + i * 36));
+    ctx.strokeStyle = "#2a3042"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P, H - P - 120); ctx.lineTo(W - P, H - P - 120); ctx.stroke();
+    if (!IN_CLAUDE) { ctx.fillStyle = "#ffe15a"; ctx.fillText(APP_URL.replace(/^https:\/\//, "").replace(/\/$/, ""), P, H - P); }
+    return await new Promise(r => c.toBlob(r, "image/png"));
+  }
+
+  async function openShareSheet(idea) {
+    const close = () => { scrim.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    let url = null, file = null;
+    const preview = h("div", { class: "share-preview" }, h("span", { class: "hint" }, "Making your image…"));
+    const actions = h("div", { class: "share-actions" });
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Share idea" },
+        h("h4", null, "Share this idea"), preview, actions, h("button", { class: "btn ghost block", onclick: close }, "Close")));
+    document.body.append(scrim); document.addEventListener("keydown", esc);
+    const blob = await ideaImage(idea).catch(() => null);
+    const copyBtn = h("button", { class: "btn ghost", onclick: () => shareIdea(idea, true) }, "Copy text");
+    if (!blob) { preview.replaceChildren(h("span", { class: "hint" }, "Couldn't make an image on this device.")); actions.replaceChildren(copyBtn); return; }
+    url = URL.createObjectURL(blob);
+    const name = "kernel-" + norm(idea.title).replace(/\s+/g, "-").slice(0, 40) + ".png";
+    file = new File([blob], name, { type: "image/png" });
+    preview.replaceChildren(h("img", { src: url, alt: `Image of the idea: ${idea.title}` }));
+    const canShareFile = !IN_CLAUDE && navigator.canShare?.({ files: [file] });
+    actions.replaceChildren(...[
+      canShareFile ? h("button", { class: "btn", onclick: async () => {
+        try { await navigator.share({ files: [file], title: idea.title, text: `${idea.title} (via Kernel)` }); }
+        catch (e) { if (e?.name !== "AbortError") toast("Couldn't open sharing. Try Save image."); }
+      } }, icon("share"), "Share image") : null,
+      IN_CLAUDE ? h("span", { class: "hint" }, "Press and hold the image (or right-click) to save it.")
+        : h("a", { class: "btn" + (canShareFile ? " ghost" : ""), href: url, download: name }, icon("download"), "Save image"),
+      copyBtn].filter(Boolean));
+  }
+
+  // ---------- daily reminder (calendar event) ----------
+  function reminderIcs(time) {
+    const [hh, mm] = time.split(":").map(Number);
+    const d = new Date(); d.setDate(d.getDate() + (d.getHours() * 60 + d.getMinutes() >= hh * 60 + mm ? 1 : 0)); d.setHours(hh, mm, 0, 0);
+    const pad = (n) => String(n).padStart(2, "0");
+    const local = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hh)}${pad(mm)}00`;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kernel//Daily reminder//EN", "BEGIN:VEVENT",
+      `UID:kernel-daily-${Date.now()}@kernel`, `DTSTAMP:${stamp}`, `DTSTART:${local}`, "DURATION:PT5M", "RRULE:FREQ=DAILY",
+      "SUMMARY:Kernel: today's ideas", `DESCRIPTION:A few minutes with today's ideas keeps your streak going. ${APP_URL}`, `URL:${APP_URL}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Time for today's ideas in Kernel", "TRIGGER:PT0M", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  }
+
+  // ---------- feedback ----------
+  function openFeedback(where) {
+    let rating = "";
+    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const status = h("div", { class: "status", role: "status", style: "margin:0" });
+    const ratings = h("div", { class: "seg", role: "group", "aria-label": "How is Kernel so far?" });
+    const drawRatings = () => ratings.replaceChildren(...["Love it", "Good", "Okay", "Confusing"].map(r =>
+      h("button", { "aria-pressed": String(rating === r), onclick: () => { rating = r; drawRatings(); } }, r)));
+    drawRatings();
+    const text = h("textarea", { id: "fbText", placeholder: "What did you like? What was confusing? What would you pay for?", style: "min-height:120px", maxlength: "4000" });
+    const send = async () => {
+      const body = { rating, text: text.value.trim(), where, view: current(), at: new Date().toISOString(), books: S.books.length, read: Object.keys(S.read).length, streak: liveStreak() };
+      if (!body.text && !body.rating) { status.textContent = "Pick a rating or write a note first."; status.className = "status err"; return; }
+      if (BETA_SERVER && S.inviteCode) {
+        status.className = "status"; status.textContent = "Sending…";
+        try {
+          const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/feedback", { method: "POST", headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode }, body: JSON.stringify(body) });
+          if (!r.ok) throw new Error(String(r.status));
+          close(); toast("Thanks! Your feedback was sent."); return;
+        } catch (e) { status.className = "status err"; status.textContent = "Couldn't send it. Copy it instead and message it to the person who invited you."; }
+      }
+      const plain = `Kernel feedback\nRating: ${body.rating || "-"}\n${body.text}`;
+      try { await navigator.clipboard.writeText(plain); status.className = "status"; status.textContent = "Copied. Paste it into a message to the person who invited you."; }
+      catch (e) { status.className = "status err"; status.textContent = "Select your note above and copy it into a message."; }
+    };
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Send feedback" },
+        h("h4", null, "How is Kernel so far?"), ratings,
+        h("label", { class: "field", for: "fbText", style: "margin:0" }, "Your thoughts", text),
+        status,
+        h("button", { class: "btn block", onclick: send }, BETA_SERVER && S.inviteCode ? "Send feedback" : "Copy feedback"),
+        h("button", { class: "btn ghost block", onclick: close }, "Cancel")));
+    document.body.append(scrim); document.addEventListener("keydown", esc);
+    setTimeout(() => text.focus(), 50);
+  }
+
+  // ---------- invite links: …/kernel/#invite-CODE ----------
+  function takeInviteFromHash() {
+    const m = location.hash.match(/^#invite-([A-Za-z0-9-]{4,40})$/);
+    if (!m) return;
+    S.inviteCode = m[1]; save();
+    history.replaceState(null, "", location.pathname + location.search + "#feed");
+    setTimeout(() => toast("Beta invite added. Book summaries are switched on."), 300);
   }
 
   // ---------- install (PWA) ----------
@@ -1050,8 +1267,34 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("section", { class: "group" },
         h("h3", null, "Appearance"),
         seg([["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], S.theme, v => S.theme = v)),
+      h("section", { class: "group" },
+        h("h3", null, "Beta feedback"),
+        h("span", { class: "hint" }, "Kernel is in beta. Tell us what you like, what's confusing and what you'd pay for."),
+        h("div", null, h("button", { class: "btn", onclick: () => openFeedback("settings") }, "Send feedback"))),
       IN_CLAUDE ? null : h("section", { class: "group" },
-        h("h3", null, "AI extraction"),
+        h("h3", null, "Daily reminder"),
+        h("span", { class: "hint" }, "Add a daily reminder to your phone's calendar. Open the file it saves and choose Add to Calendar."),
+        h("div", { class: "row" },
+          h("label", { class: "field", for: "remindAt", style: "margin:0;flex:1;min-width:0" }, "Time", h("input", { id: "remindAt", type: "time", value: S.remindAt || "08:00", onchange: (e) => { S.remindAt = e.target.value || "08:00"; save(); } })),
+          h("button", { class: "btn ghost", style: "align-self:end", onclick: () => {
+            const ics = reminderIcs(S.remindAt || "08:00");
+            const a = h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "kernel-daily-reminder.ics" });
+            document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            toast("Reminder file saved. Open it to add it to your calendar.");
+          } }, icon("plus"), "Add to calendar"))),
+      IN_CLAUDE ? null : h("section", { class: "group" },
+        h("h3", null, "Beta invite"),
+        h("span", { class: "hint" }, BETA_SERVER ? "With an invite code you can summarize any book and extract ideas with Claude, no API key needed." : "Invite codes switch on once the beta server is running."),
+        h("div", { class: "key-state", style: `color:${S.inviteCode ? "var(--good)" : "var(--muted)"}` }, S.inviteCode ? `Invite code saved: ${S.inviteCode}` : "No invite code"),
+        h("form", { class: "row", onsubmit: (e) => {
+          e.preventDefault();
+          const v = e.target.elements.invite.value.trim();
+          if (!/^[A-Za-z0-9-]{4,40}$/.test(v)) { toast("Invite codes use letters, numbers and dashes."); return; }
+          S.inviteCode = v; save(); toast("Invite code saved"); render();
+        } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "invite", name: "invite", placeholder: "Your invite code", autocomplete: "off", spellcheck: "false" })), h("button", { class: "btn", type: "submit" }, "Save")),
+        S.inviteCode ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.inviteCode = ""; save(); render(); } }, "Remove code")) : null),
+      IN_CLAUDE ? null : h("section", { class: "group" },
+        h("h3", null, "Your own API key (optional)"),
         h("span", { class: "hint" }, "Kernel uses your own Anthropic API key to call Claude. The key is stored only on this device and sent only to Anthropic. Each extraction costs a few cents. Get a key at console.anthropic.com."),
         h("div", { class: "key-state", style: `color:${S.apiKey ? "var(--good)" : "var(--muted)"}` }, S.apiKey ? `Key saved (ends in ${S.apiKey.slice(-4)})` : "No key saved"),
         h("form", { class: "row", onsubmit: (e) => {
@@ -1078,8 +1321,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           fileIn,
           h("button", { class: "btn danger", onclick: (e) => {
             if (resetArmed) {
-              const { apiKey, books, categories, mine, interests, goal, theme } = S;
-              S = Object.assign(defaults(), { apiKey, books, categories, mine, interests, goal, theme, onboarded: true });
+              const { apiKey, books, categories, mine, interests, goal, theme, libState, inviteCode } = S;
+              S = Object.assign(defaults(), { apiKey, books, categories, mine, interests, goal, theme, libState, inviteCode, onboarded: true, welcomeSeen: true });
               refreshTopics(); save(); applyTheme(); toast("Progress reset. Your books and ideas are kept."); render(); return;
             }
             resetArmed = true; e.currentTarget.textContent = "Tap again to clear streaks, reads and stashes";
@@ -1094,7 +1337,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const root = h("div", { class: "onboard", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to Kernel" });
     const inner = h("div", { class: "onboard-inner" });
     root.append(inner);
-    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; save(); root.remove(); document.body.style.overflow = ""; render(); };
+    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
     function draw() {
       const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, [0, 1, 2].map(i => h("i", { class: i <= step ? "on" : "" })));
       if (step === 0) inner.replaceChildren(dots,
@@ -1119,7 +1362,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   // ---------- routing ----------
   const VIEWS = { feed: viewFeed, books: viewBooks, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings };
-  const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : (/^book-[a-z0-9]+$/.test(v) ? v : "feed"); };
+  const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : (/^book-[a-z0-9-]+$/.test(v) ? v : "feed"); };
   function render() {
     const route = current();
     const v = route.startsWith("book-") ? "books" : route;
@@ -1142,7 +1385,28 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   applyTheme();
   render();
-  if (!S.onboarded) showOnboarding();
+  loadLibrary();
+  function showWelcome() {
+    if (S.welcomeSeen) return;
+    S.welcomeSeen = true; save();
+    const close = () => scrim.remove();
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to the beta" },
+        h("span", { class: "beta-pill", style: "justify-self:start" }, "Beta"),
+        h("h4", null, "Thanks for trying Kernel early"),
+        h("ol", { class: "points", style: "font-family:var(--f-display);font-size:15px" },
+          h("li", null, "Open Books and read one summary from the Kernel library. The Intelligent Investor and Atomic Habits also have chapter guides."),
+          h("li", null, "Tap Read on the feed to swipe through today's ideas."),
+          h("li", null, "Tap the Beta button at the top any time to tell us what you think.")),
+        h("p", { class: "hint", style: "margin:0" }, "Everything, including paid-to-be features like chapter deep dives, is unlocked during the beta."),
+        h("a", { class: "btn block", href: "#books", onclick: close }, "Explore the library"),
+        h("button", { class: "btn ghost block", onclick: close }, "Maybe later")));
+    document.body.append(scrim);
+  }
+
+  takeInviteFromHash();
+  document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
+  if (!S.onboarded) showOnboarding(); else showWelcome();
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

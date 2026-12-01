@@ -170,6 +170,12 @@ details.more[open] summary::before { content: "− "; }
 .cover.big .cover-title { font-size: 14px; letter-spacing: -.01em; -webkit-line-clamp: 6; }
 .cover-author { font-family: var(--f-mono); font-size: 9px; opacity: .85; }
 .shelf { display: grid; gap: 10px; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.lib-tile { display: grid; gap: 4px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; color: inherit; text-decoration: none; min-width: 0; }
+.lib-tile b { font-size: 14.5px; line-height: 1.25; }
+.lib-tile .hint { font-size: 12px; }
+.cover.tile { width: 100%; height: auto; aspect-ratio: 5 / 6; max-width: 100%; margin-bottom: 6px; padding: 12px 10px; border-radius: 4px 10px 10px 4px; }
+.cover.tile .cover-title { font-size: 15px; -webkit-line-clamp: 6; }
 .shelf-row { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; color: inherit; text-decoration: none; }
 .shelf-row .meta { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .shelf-row .meta b { font-size: 16px; line-height: 1.25; }
@@ -210,6 +216,13 @@ a.back { display: inline-block; text-decoration: none; }
 .cat-x { border: 0; background: transparent; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; color: var(--muted); }
 .cat-x svg.i { width: 14px; height: 14px; }
 .chip:disabled { opacity: .55; cursor: default; }
+.beta-pill { font-family: var(--f-mono); font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; background: var(--mark); color: var(--mark-ink); border: 0; border-radius: 999px; padding: 6px 10px; }
+.share-preview { display: grid; place-items: center; background: var(--chip); border-radius: 14px; min-height: 160px; padding: 10px; }
+.share-preview { min-width: 0; overflow: hidden; }
+.share-preview img { display: block; max-width: 100%; height: auto; max-height: 46vh; width: auto; object-fit: contain; border-radius: 10px; box-shadow: var(--shadow); }
+.share-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.share-actions .btn { flex: 1 1 auto; }
+@media (max-width: 400px) { .streak-label { display: none; } .streak-pill { padding: 6px 9px; } }
 
 /* bottom nav */
 nav.tabs {

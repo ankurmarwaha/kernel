@@ -1,0 +1,129 @@
+[
+  {
+    "id": "lib-atomic-habits",
+    "title": "Atomic Habits",
+    "author": "James Clear",
+    "year": 2018,
+    "category": "Brain & Habits",
+    "oneLiner": "Tiny changes, repeated daily and built into your identity and surroundings, compound into remarkable results.",
+    "overview": "James Clear argues that lasting change comes not from big goals or bursts of motivation but from small habits that compound over time, like interest on savings. He offers a simple model of how habits work, cue, craving, response and reward, and turns it into four laws of behavior change: make it obvious, make it attractive, make it easy and make it satisfying. Reversed, the same laws help break bad habits. Clear emphasizes designing your environment, focusing on systems rather than goals, and building habits that reinforce the kind of person you want to become. The book is practical, full of examples and easy to apply the same day.",
+    "ideas": [
+      { "title": "Small habits compound like interest", "body": "Getting 1% better each day seems trivial, but over a year it adds up to a dramatic improvement, while 1% worse each day quietly drags you down. Results often lag behind effort, so habits can feel useless until they suddenly break through, which Clear calls the plateau of latent potential. Judge yourself by whether you're on the right trajectory, not by today's results." },
+      { "title": "Focus on systems, not goals", "body": "Winners and losers often share the same goals, so goals alone don't explain success. What differs is the system: the daily processes that lead to results. Goals are useful for setting direction, but systems are what make progress. Instead of fixating on running a marathon, commit to the routine of running three mornings a week, and let the outcome follow." },
+      { "title": "Build habits around your identity", "body": "The most durable change starts with who you want to be, not what you want to achieve. Each action is a vote for a type of person. Rather than saying you're trying to quit smoking, say you're not a smoker. Ask yourself what a healthy person, or a writer, or an organized person would do, and do that small thing today." },
+      { "title": "Make it obvious and attractive", "body": "Habits start with a cue, so put the cues for good habits where you'll see them, like a book on your pillow or a water bottle on your desk. Use implementation intentions, such as I will exercise at 7 a.m. in the garage, and stack new habits onto existing ones. Pair a habit you need to do with one you want to do, like listening to a favorite podcast only while walking." },
+      { "title": "Make it easy with the two-minute rule", "body": "Reduce friction for good habits and add it to bad ones. Scale any new habit down to a version that takes two minutes: read one page, put on running shoes, write one sentence. The point is to master the habit of showing up before you worry about doing more. Prepare your environment so the right action is the easiest one." },
+      { "title": "Make it satisfying and never miss twice", "body": "We repeat what feels rewarding right away, so give yourself an immediate reward and track your habits visually, for example with a calendar where you cross off each day. Everyone slips sometimes; the rule is never to miss twice in a row. One missed day is an accident; two is the start of a new, unwanted habit." }
+    ],
+    "actions": [
+      "Pick one habit and write an implementation intention: I will [habit] at [time] in [place].",
+      "Shrink a habit you've been avoiding to a two-minute version and do it today.",
+      "Put a simple habit tracker on your fridge or phone and mark each day you complete it."
+    ],
+    "whoFor": "Anyone who wants practical tools to build better routines or break bad ones.",
+    "critique": "Much of the material repackages earlier habit research, and some readers find the advice simple once the core framework is clear.",
+    "library": true,
+    "chapters": {
+      "edition": "First edition (2018)",
+      "list": [
+        { "label": "Introduction", "title": "My Story", "gist": "The author's injury and recovery, and how small habits rebuilt his life." },
+        { "label": "Chapter 1", "title": "The Surprising Power of Atomic Habits", "gist": "Why tiny improvements compound and goals matter less than systems." },
+        { "label": "Chapter 2", "title": "How Your Habits Shape Your Identity (and Vice Versa)", "gist": "Identity-based habits and votes for the person you want to be." },
+        { "label": "Chapter 3", "title": "How to Build Better Habits in 4 Simple Steps", "gist": "The habit loop and the four laws of behavior change." },
+        { "label": "Chapter 4", "title": "The Man Who Didn't Look Right", "gist": "How cues work and how to notice your current habits." },
+        { "label": "Chapter 5", "title": "The Best Way to Start a New Habit", "gist": "Implementation intentions and habit stacking." },
+        { "label": "Chapter 6", "title": "Motivation Is Overrated; Environment Often Matters More", "gist": "Designing your surroundings to make good habits obvious." },
+        { "label": "Chapter 7", "title": "The Secret to Self-Control", "gist": "Removing cues for bad habits instead of relying on willpower." },
+        { "label": "Chapter 8", "title": "How to Make a Habit Irresistible", "gist": "Dopamine, anticipation and temptation bundling." },
+        { "label": "Chapter 9", "title": "The Role of Family and Friends in Shaping Your Habits", "gist": "How the groups we belong to shape what we do." },
+        { "label": "Chapter 10", "title": "How to Find and Fix the Causes of Your Bad Habits", "gist": "Reframing habits and the motives beneath cravings." },
+        { "label": "Chapter 11", "title": "Walk Slowly, but Never Backward", "gist": "Repetition matters more than time; practice beats planning." },
+        { "label": "Chapter 12", "title": "The Law of Least Effort", "gist": "Reducing friction so good habits take less effort." },
+        { "label": "Chapter 13", "title": "How to Stop Procrastinating by Using the Two-Minute Rule", "gist": "Starting habits with a tiny two-minute version." },
+        { "label": "Chapter 14", "title": "How to Make Good Habits Inevitable and Bad Habits Impossible", "gist": "Commitment devices and automating good choices." },
+        { "label": "Chapter 15", "title": "The Cardinal Rule of Behavior Change", "gist": "Why immediate rewards drive what we repeat." },
+        { "label": "Chapter 16", "title": "How to Stick with Good Habits Every Day", "gist": "Habit tracking and never missing twice." },
+        { "label": "Chapter 17", "title": "How an Accountability Partner Can Change Everything", "gist": "Habit contracts and making bad habits painful." },
+        { "label": "Chapter 18", "title": "The Truth About Talent (When Genes Matter and When They Don't)", "gist": "Choosing habits that suit your nature and strengths." },
+        { "label": "Chapter 19", "title": "The Goldilocks Rule: How to Stay Motivated in Life and Work", "gist": "Staying motivated with challenges of just-manageable difficulty." },
+        { "label": "Chapter 20", "title": "The Downside of Creating Good Habits", "gist": "Why habits need reflection and review to keep improving." },
+        { "label": "Conclusion", "title": "The Secret to Results That Last", "gist": "Small changes, sustained over time, create lasting results." }
+      ]
+    }
+  },
+  {
+    "id": "lib-power-of-habit",
+    "title": "The Power of Habit",
+    "author": "Charles Duhigg",
+    "year": 2012,
+    "category": "Brain & Habits",
+    "oneLiner": "Habits run on a loop of cue, routine and reward, and you can change them by keeping the cue and reward while swapping the routine.",
+    "overview": "Charles Duhigg, an investigative journalist, explains the science of habits through vivid stories about individuals, companies and social movements. He shows how the brain turns repeated behaviors into automatic loops to save effort, and how cravings drive those loops. The book's central lesson is that you can rarely delete a habit, but you can change it by identifying its cue and reward and inserting a new routine. Duhigg also explores keystone habits that trigger wider change, how companies use habits to shape what we buy, and how habits spread through communities. It is part science and part storytelling.",
+    "ideas": [
+      { "title": "Every habit follows a three-step loop", "body": "A cue triggers your brain to go into automatic mode, a routine follows, and a reward tells your brain the loop is worth remembering. Over time the routine becomes almost effortless. To understand any habit, whether checking your phone or snacking at 3 p.m., identify all three parts. Most people only notice the routine, but the cue and reward are where change starts." },
+      { "title": "Cravings power the loop", "body": "Habits stick when your brain begins to anticipate the reward as soon as it sees the cue. That anticipation, a craving, is what makes habits hard to resist. You can use this deliberately: link a new habit to a reward you genuinely look forward to, and the craving will start to pull you toward it." },
+      { "title": "Change the routine, keep the cue and reward", "body": "Duhigg's golden rule of habit change is that you can't extinguish a bad habit, but you can change it. Keep the same cue and the same reward, and swap in a new routine. If you snack in the afternoon because you're bored and want a break, try a short walk or a chat with a colleague instead. Experiment with different routines until you find one that satisfies the same craving." },
+      { "title": "Keystone habits trigger wider change", "body": "Some habits matter more than others because they set off chain reactions. Regular exercise often leads people to eat better and spend more carefully; family dinners link to better outcomes for children. Look for one keystone habit in your life, such as a morning routine or tracking your spending, that could make other changes easier." },
+      { "title": "Belief helps habits last under stress", "body": "People in recovery programs often relapse when life gets hard, unless they believe change is possible, a belief that often grows inside a supportive group. Surround yourself with people who share the change you're trying to make. Belief, reinforced by others, helps new routines survive the moments when old cues hit hardest." },
+      { "title": "Willpower is a habit you can build", "body": "Self-control works somewhat like a muscle: it can tire, but it strengthens with practice and planning. Companies have trained employees to handle stressful moments by planning in advance how they'll respond. Write down how you'll react to your known trigger points, like what you'll do when you feel tempted to skip the gym, so the decision is already made." }
+    ],
+    "actions": [
+      "Pick one habit you want to change and write down its cue, routine and reward.",
+      "Test a new routine for that cue for one week and note whether it satisfies the craving.",
+      "Choose one possible keystone habit and start it this week."
+    ],
+    "whoFor": "Readers who enjoy stories and want to understand why habits form, not just how to change them.",
+    "critique": "Some of the science is simplified, and the business stories can feel longer than the practical guidance.",
+    "library": true
+  },
+  {
+    "id": "lib-brain-that-changes",
+    "title": "The Brain That Changes Itself",
+    "author": "Norman Doidge",
+    "year": 2007,
+    "category": "Brain & Habits",
+    "oneLiner": "The brain keeps rewiring itself throughout life, so what you practice and repeat literally reshapes it.",
+    "overview": "Psychiatrist Norman Doidge introduces neuroplasticity, the brain's ability to change its structure and function in response to experience. Through case studies of patients and the scientists who helped them, he shows people recovering abilities after strokes, overcoming learning difficulties and changing deep-seated habits. The book overturned the old belief that the adult brain is fixed. Doidge explains the principle that neurons that fire together wire together, how unused abilities can fade while others take over brain territory, and how focused, repeated practice drives change. It is an inspiring and readable introduction to rewiring the brain.",
+    "ideas": [
+      { "title": "The adult brain is not fixed", "body": "For much of the last century, scientists believed the brain stopped changing after childhood. Doidge collects cases showing that adult brains reorganize after injury, training and new experiences. This means skills, habits and even some deficits are more changeable than we assume. If you've told yourself you're too old to learn something, the evidence suggests otherwise." },
+      { "title": "Neurons that fire together wire together", "body": "When brain cells are repeatedly active at the same time, the connections between them strengthen. That's why practice works and why habits feel automatic. It also explains why thoughts and behaviors repeated often become easier to repeat. Choose carefully what you practice, because you're building wiring either way." },
+      { "title": "Use it or lose it", "body": "Brain areas compete for territory. Skills you stop using can lose ground to skills you use often. This is why abilities fade without practice, and why breaking a habit means giving the brain something else to do with that space. Keep valuable skills alive with regular, even brief, practice." },
+      { "title": "Focused attention drives change", "body": "Experiments with animals and people suggest the brain changes most when we pay close attention to a task, not when we go through the motions. Gradually increasing difficulty also matters. When you practice a skill, remove distractions and work at the edge of your ability, where it's challenging but possible." },
+      { "title": "Recovery can come from intensive practice", "body": "Doidge describes stroke patients who regained movement by having their good arm restrained, forcing intense use of the weaker one. The lesson is that heavy, focused repetition can help the brain find new pathways. Effortful practice, even when progress is slow, may matter more than we think in recovering or building abilities." },
+      { "title": "Imagination can train the brain", "body": "Studies discussed in the book suggest that mentally rehearsing a movement can produce changes in the brain similar to physical practice. Imagining a piano exercise, for instance, can improve later performance. Visualization isn't a replacement for real practice, but it can supplement it, for example before a talk or a game." }
+    ],
+    "actions": [
+      "Choose one skill you've given up on and practice it for ten focused minutes a day this week.",
+      "During practice, put your phone in another room and slightly raise the difficulty each session.",
+      "Before an important task, spend two minutes mentally rehearsing it step by step."
+    ],
+    "whoFor": "Curious readers who want an accessible, story-driven introduction to neuroplasticity and rewiring the brain.",
+    "critique": "Some case studies are dramatic and not representative, and a few treatments described have limited or contested evidence.",
+    "library": true
+  },
+  {
+    "id": "lib-make-it-stick",
+    "title": "Make It Stick",
+    "author": "Peter C. Brown, Henry L. Roediger III and Mark A. McDaniel",
+    "year": 2014,
+    "category": "Learning",
+    "oneLiner": "Learning that feels hard, like testing yourself and spacing practice, sticks far better than rereading.",
+    "overview": "Written by a storyteller and two learning scientists, this book explains what decades of research reveal about effective learning. Many popular study habits, such as rereading and highlighting, feel productive but produce weak memories. Strategies that feel harder, including retrieval practice, spacing, interleaving and generating answers before being taught, lead to deeper, more durable learning. The authors call these desirable difficulties. They also challenge the idea of learning styles and show that intelligence and ability can grow with effort. The book is practical for students, teachers, professionals and anyone learning a new skill.",
+    "ideas": [
+      { "title": "Rereading creates an illusion of knowing", "body": "Going over notes or highlighted text makes material feel familiar, and familiarity feels like mastery. But recognizing something isn't the same as being able to recall it. The authors show that rereading gives little lasting benefit compared with other methods. When you catch yourself rereading, switch to testing yourself instead." },
+      { "title": "Retrieval practice strengthens memory", "body": "Pulling information out of memory, through quizzes, flashcards or writing what you remember, makes the memory stronger and easier to find later. It works even when you get answers wrong, as long as you check them. After reading a chapter, close the book and jot down the key points before looking back." },
+      { "title": "Space out your practice", "body": "Cramming produces quick gains that fade fast. Spreading practice over days and weeks lets some forgetting happen, so each recall takes more effort and builds stronger memory. Plan reviews of new material after a day, a few days and a couple of weeks." },
+      { "title": "Mix up different problems", "body": "Practicing one type of problem at a time, blocked practice, feels smooth but teaches less. Interleaving different types forces you to work out which approach each problem needs, which is what real situations demand. Mix topics in your practice sessions, even though it will feel harder and slower." },
+      { "title": "Struggle before you're shown the answer", "body": "Trying to solve a problem before learning the method, called generation, helps you learn the solution better when it comes. The struggle primes your mind to understand. Before reading a section, try to answer the question it addresses, or predict what it will say." },
+      { "title": "Learning styles are a myth; effort grows ability", "body": "There's little evidence that teaching to a preferred learning style, visual or auditory for example, improves results. What matters is matching methods to the content and using effective strategies. And because the brain changes with effortful learning, believing your abilities can grow helps you persist through difficulty." }
+    ],
+    "actions": [
+      "After your next reading session, close the book and write down three key points from memory.",
+      "Schedule three short reviews of something new: tomorrow, in three days and in a week.",
+      "In your next practice session, mix two or three different types of problems."
+    ],
+    "whoFor": "Students, teachers and lifelong learners who want evidence-based study methods.",
+    "critique": "Some readers find the narrative examples long, and applying the techniques takes discipline because they feel less productive at first.",
+    "library": true
+  }
+]

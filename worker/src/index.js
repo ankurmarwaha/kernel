@@ -1,0 +1,184 @@
+// Kernel beta server: a small Cloudflare Worker that lets invited friends use Claude
+// without their own API key. Your Anthropic key stays here as a secret and never reaches the app.
+//
+// Routes
+//   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
+//   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   GET  /admin/feedback   header Authorization: Bearer <ADMIN_TOKEN>  -> list of feedback
+//   GET  /admin/usage      header Authorization: Bearer <ADMIN_TOKEN>  -> today's usage per invite
+//
+// Settings (wrangler.toml [vars] and secrets)
+//   ANTHROPIC_API_KEY  secret   your Anthropic API key
+//   ADMIN_TOKEN        secret   any long random string, for the /admin routes
+//   INVITE_CODES       var      comma-separated invite codes, e.g. "sam-4k2p,priya-9x7d"
+//   DAILY_UNITS        var      units each invite may use per day (default 20)
+//   GLOBAL_DAILY_UNITS var      units everyone together may use per day (default 300)
+//   ALLOWED_ORIGINS    var      comma-separated sites allowed to call this server
+// KV binding: USAGE
+
+import Anthropic from "@anthropic-ai/sdk";
+
+const MODEL = "claude-opus-5-5";
+
+// What each kind of request may send and receive, and how many units it costs.
+const KINDS = {
+  suggest:  { units: 1, maxPrompt: 6000,   maxTokens: 6000 },
+  extract:  { units: 1, maxPrompt: 24000,  maxTokens: 12000 },
+  book:     { units: 2, maxPrompt: 24000,  maxTokens: 16000 },
+  chapters: { units: 1, maxPrompt: 6000,   maxTokens: 10000 },
+  chapter:  { units: 1, maxPrompt: 90000,  maxTokens: 12000 },
+  deep:     { units: 3, maxPrompt: 90000,  maxTokens: 16000 }
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function corsHeaders(req, env) {
+  const origin = req.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+  return {
+    "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : (allowed[0] || ""),
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Kernel-Invite, Authorization",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+
+function json(req, env, status, body) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...corsHeaders(req, env) } });
+}
+const fail = (req, env, status, code, message) => json(req, env, status, { error: { code, message } });
+
+function validInvite(env, code) {
+  if (!code) return false;
+  return (env.INVITE_CODES || "").split(",").map(s => s.trim()).filter(Boolean).includes(code);
+}
+
+async function addUsage(env, invite, units) {
+  const day = today();
+  const userKey = `u:${day}:${invite}`, allKey = `g:${day}`;
+  const [u, g] = await Promise.all([env.USAGE.get(userKey), env.USAGE.get(allKey)]);
+  const used = Number(u || 0), usedAll = Number(g || 0);
+  const perInvite = Number(env.DAILY_UNITS || 20), global = Number(env.GLOBAL_DAILY_UNITS || 300);
+  if (used + units > perInvite) return { ok: false, code: "beta_limit" };
+  if (usedAll + units > global) return { ok: false, code: "beta_busy" };
+  // KV is eventually consistent, so these counts are approximate. That's fine for a small beta;
+  // the spending limit in the Anthropic Console is the hard stop.
+  const ttl = 60 * 60 * 48;
+  await Promise.all([
+    env.USAGE.put(userKey, String(used + units), { expirationTtl: ttl }),
+    env.USAGE.put(allKey, String(usedAll + units), { expirationTtl: ttl })
+  ]);
+  return { ok: true };
+}
+
+async function handleClaude(req, env) {
+  const invite = req.headers.get("X-Kernel-Invite") || "";
+  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  let body;
+  try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
+  const kind = KINDS[body?.kind] ? body.kind : null;
+  const prompt = typeof body?.prompt === "string" ? body.prompt : "";
+  if (!kind || !prompt.trim()) return fail(req, env, 400, "bad_request", "Missing kind or prompt.");
+  const k = KINDS[kind];
+  if (prompt.length > k.maxPrompt) return fail(req, env, 413, "too_long", "That text is too long for the beta.");
+
+  const usage = await addUsage(env, invite, k.units);
+  if (!usage.ok) return fail(req, env, 429, usage.code, usage.code === "beta_limit" ? "Daily limit reached." : "The beta is at its daily limit.");
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  let res;
+  try {
+    res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: k.maxTokens,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium" },
+      messages: [{ role: "user", content: prompt }]
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+      console.error("Anthropic rejected the server's API key", e.status);
+      return fail(req, env, 502, "server_key", "The beta server's API key isn't working.");
+    }
+    if (e instanceof Anthropic.RateLimitError) return fail(req, env, 429, "rate_limited", "Claude is busy. Try again in a minute.");
+    if (e instanceof Anthropic.BadRequestError) {
+      const credit = /credit|balance|billing|limit/i.test(String(e.message));
+      console.error("Bad request", e.status, String(e.message).slice(0, 300));
+      return fail(req, env, credit ? 402 : 400, credit ? "beta_busy" : "upstream", credit ? "The beta has used its budget." : "Claude couldn't handle that request.");
+    }
+    if (e instanceof Anthropic.APIConnectionError) return fail(req, env, 502, "network", "Couldn't reach Claude.");
+    console.error("Upstream error", e?.status, String(e?.message || e).slice(0, 300));
+    return fail(req, env, 502, "upstream", "Claude had a problem. Try again.");
+  }
+
+  if (res.stop_reason === "refusal") return fail(req, env, 200, "refused", "Claude declined this request.");
+  const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
+  if (!text.trim()) return fail(req, env, 200, "empty_completion", "Nothing came back.");
+  return json(req, env, 200, { text });
+}
+
+async function handleFeedback(req, env) {
+  const invite = req.headers.get("X-Kernel-Invite") || "";
+  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  let body;
+  try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
+  const entry = {
+    invite,
+    rating: String(body?.rating || "").slice(0, 40),
+    text: String(body?.text || "").slice(0, 4000),
+    where: String(body?.where || "").slice(0, 40),
+    view: String(body?.view || "").slice(0, 60),
+    books: Number(body?.books) || 0, read: Number(body?.read) || 0, streak: Number(body?.streak) || 0,
+    at: new Date().toISOString()
+  };
+  if (!entry.text && !entry.rating) return fail(req, env, 400, "bad_request", "Empty feedback.");
+  await env.USAGE.put(`fb:${entry.at}:${invite}`, JSON.stringify(entry), { expirationTtl: 60 * 60 * 24 * 180 });
+  return json(req, env, 200, { ok: true });
+}
+
+function isAdmin(req, env) {
+  const auth = req.headers.get("Authorization") || "";
+  return !!env.ADMIN_TOKEN && auth === `Bearer ${env.ADMIN_TOKEN}`;
+}
+
+async function listByPrefix(env, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.USAGE.list({ prefix, cursor });
+    for (const k of page.keys) out.push(k.name);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+
+    if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
+    if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
+
+    if (req.method === "GET" && url.pathname === "/admin/feedback") {
+      if (!isAdmin(req, env)) return fail(req, env, 401, "unauthorized", "Admin token required.");
+      const keys = await listByPrefix(env, "fb:");
+      const items = (await Promise.all(keys.map(k => env.USAGE.get(k)))).filter(Boolean).map(v => JSON.parse(v));
+      items.sort((a, b) => b.at.localeCompare(a.at));
+      return json(req, env, 200, { count: items.length, items });
+    }
+    if (req.method === "GET" && url.pathname === "/admin/usage") {
+      if (!isAdmin(req, env)) return fail(req, env, 401, "unauthorized", "Admin token required.");
+      const day = today();
+      const keys = await listByPrefix(env, `u:${day}:`);
+      const perInvite = {};
+      for (const k of keys) perInvite[k.split(":").slice(2).join(":")] = Number(await env.USAGE.get(k) || 0);
+      return json(req, env, 200, { day, total: Number(await env.USAGE.get(`g:${day}`) || 0), perInvite });
+    }
+
+    if (url.pathname === "/" || url.pathname === "/health") return json(req, env, 200, { ok: true, service: "kernel-beta" });
+    return fail(req, env, 404, "not_found", "Not found.");
+  }
+};

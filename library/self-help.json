@@ -1,0 +1,177 @@
+[
+  {
+    "id": "lib-seven-habits",
+    "title": "The 7 Habits of Highly Effective People",
+    "author": "Stephen R. Covey",
+    "year": 1989,
+    "category": "Self-help",
+    "oneLiner": "Lasting effectiveness comes from character: take responsibility, act on your values, and build relationships on mutual benefit.",
+    "overview": "Stephen Covey presents seven habits that move people from dependence to independence and then to interdependence. The first three habits, be proactive, begin with the end in mind and put first things first, are about self-mastery. The next three, think win-win, seek first to understand and synergize, are about working well with others. The seventh, sharpen the saw, is about continual renewal. Covey argues that real change starts from the inside out, with principles and character rather than quick techniques. It remains one of the most influential personal development books ever written.",
+    "ideas": [
+      { "title": "Be proactive", "body": "Between what happens to you and how you respond, there's a space where you choose. Proactive people focus on their circle of influence, the things they can actually affect, instead of complaining about their circle of concern. Notice when you say I have to or they made me, and reframe it as I choose to." },
+      { "title": "Begin with the end in mind", "body": "Covey asks readers to picture their own funeral and imagine what they'd want people to say. That vision reveals your deepest values. Write a personal mission statement and use it to guide decisions, so your daily actions build the life you actually want rather than one shaped by others' expectations." },
+      { "title": "Put first things first", "body": "Covey's time matrix sorts tasks by urgency and importance. Most people live in urgent crises or urgent but unimportant interruptions. Effective people invest in the important but not urgent quadrant: planning, relationships, health and learning. Each week, schedule your important priorities before your calendar fills with other things." },
+      { "title": "Think win-win", "body": "In relationships and negotiations, look for solutions that benefit everyone involved, rather than assuming one side must lose. Win-win requires both courage to state your needs and consideration for others'. If no win-win is possible, it's often better to agree not to make a deal than to force a lopsided one." },
+      { "title": "Seek first to understand, then to be understood", "body": "Most people listen with the intent to reply rather than to understand. Covey calls for empathic listening: reflecting back what you hear until the other person feels understood. Only then present your view. In your next disagreement, summarize the other person's position to their satisfaction before you respond." },
+      { "title": "Sharpen the saw", "body": "Effectiveness depends on regularly renewing four dimensions of yourself: physical through exercise and rest, mental through reading and learning, social and emotional through relationships, and spiritual through reflection and values. A woodcutter who never stops to sharpen his saw works harder and achieves less. Schedule renewal as seriously as work." }
+    ],
+    "actions": [
+      "Draft a short personal mission statement: three values and how you want to be remembered.",
+      "On Sunday, schedule two important-but-not-urgent activities for the week.",
+      "In your next conversation, summarize the other person's view before giving yours."
+    ],
+    "whoFor": "Anyone seeking a principle-based framework for personal and professional effectiveness.",
+    "critique": "The writing is long and sometimes preachy, and some examples feel dated to modern readers.",
+    "library": true
+  },
+  {
+    "id": "lib-mindset",
+    "title": "Mindset",
+    "author": "Carol S. Dweck",
+    "year": 2006,
+    "category": "Self-help",
+    "oneLiner": "Believing abilities can grow through effort leads to more learning, resilience and achievement than believing they're fixed.",
+    "overview": "Psychologist Carol Dweck describes two mindsets. People with a fixed mindset believe intelligence and talent are set traits, so they avoid challenges that might expose weakness. People with a growth mindset believe abilities can be developed through effort, good strategies and help from others, so they embrace challenges and learn from failure. Drawing on research and examples from sport, business, parenting and relationships, Dweck shows how these beliefs shape behavior and outcomes, and how people can shift toward a growth mindset. The book has been especially influential in education and parenting.",
+    "ideas": [
+      { "title": "Two mindsets shape how we respond to challenge", "body": "With a fixed mindset, every task becomes a test of how smart or talented you are, so failure feels like a verdict. With a growth mindset, a task is a chance to improve, so failure is information. Notice your inner voice when something is hard: is it saying you're not good at this, or you're not good at this yet?" },
+      { "title": "Effort is how ability grows", "body": "People with a fixed mindset often see effort as a sign of low ability: if you were talented, it would be easy. Dweck argues the reverse: effort, combined with good strategies, is what builds skill. Value the process of working hard on the right things, not just natural talent." },
+      { "title": "Praise the process, not the person", "body": "Telling children they're smart can make them avoid challenges to protect that label. Praising effort, strategies and persistence, for example I liked how you tried different ways to solve that, encourages them to keep stretching. The same applies to feedback at work: focus on what someone did, not on fixed traits." },
+      { "title": "Failure is information, not identity", "body": "In a growth mindset, setbacks are a normal part of learning and a source of clues about what to try next. Dweck shows how people with this view bounce back faster after mistakes. After a failure, ask what you can learn and what you'll do differently, rather than what it says about you." },
+      { "title": "Mindsets affect leaders and relationships", "body": "Leaders with a fixed mindset may surround themselves with admirers and hide problems, while growth-minded leaders seek feedback and develop their people. In relationships, believing partners and problems can't change leads to blame, while a growth view supports working through difficulties together." },
+      { "title": "You can change your mindset", "body": "Everyone has a mix of both mindsets, and fixed-mindset triggers, like criticism or someone else's success, are normal. The aim is to recognize those triggers and respond differently. Name your fixed-mindset persona, notice when it shows up and gently talk back to it with a growth perspective." }
+    ],
+    "actions": [
+      "Add the word yet to one thing you've said you're not good at.",
+      "Give someone specific praise for their effort or strategy this week.",
+      "After your next setback, write down one lesson and one next step."
+    ],
+    "whoFor": "Parents, teachers, managers and anyone who wants to handle challenges and feedback better.",
+    "critique": "Later studies found smaller effects from mindset interventions than early research suggested, and the book can oversimplify complex abilities.",
+    "library": true
+  },
+  {
+    "id": "lib-mans-search-meaning",
+    "title": "Man's Search for Meaning",
+    "author": "Viktor E. Frankl",
+    "year": 1946,
+    "category": "Self-help",
+    "oneLiner": "Even in the worst suffering, we keep the freedom to choose our attitude, and finding meaning helps us endure.",
+    "overview": "Viktor Frankl, a psychiatrist, survived several Nazi concentration camps. In the first part of this short book, he describes camp life and observes that prisoners who held on to a sense of purpose, a loved one, unfinished work or a belief, were often more able to endure. In the second part, he introduces logotherapy, his approach to psychotherapy built on the idea that the primary human drive is the search for meaning. He suggests we find meaning through work and creation, through love and experience, and through the attitude we take toward unavoidable suffering. It is one of the most widely read books of the twentieth century.",
+    "ideas": [
+      { "title": "The last human freedom is choosing your attitude", "body": "Frankl observed that even when everything else was taken away, prisoners could still choose how to respond to their circumstances. Some acted with dignity and kindness despite extreme suffering. We usually face far smaller hardships, but the principle holds: you can't always control events, but you can choose your response." },
+      { "title": "Meaning helps people endure", "body": "Prisoners who had something to live for, a person waiting for them or work to complete, seemed better able to withstand hardship. Frankl often referred to the idea that those with a why to live can bear almost any how. In difficult times, remind yourself why you're carrying on and whom or what you're doing it for." },
+      { "title": "We find meaning in three ways", "body": "According to Frankl, meaning comes from creating something or doing a deed, from experiencing something or loving someone, and from the attitude we take toward unavoidable suffering. This means meaning is available to everyone, not just people with extraordinary lives. Look for it in your work, your relationships and how you face challenges." },
+      { "title": "Life asks questions of us", "body": "Rather than asking what we expect from life, Frankl suggests asking what life expects from us. Meaning isn't an abstract answer to be discovered once; it is found in responding to each situation responsibly. When you feel lost, ask what this particular moment is asking of you." },
+      { "title": "Happiness can't be pursued directly", "body": "Frankl argues that happiness and success come as side effects of dedicating yourself to something larger than yourself. Aiming straight at them tends to push them away. Focus on a cause, a person or meaningful work, and contentment is more likely to follow." },
+      { "title": "Suffering can have meaning", "body": "Suffering is not necessary to find meaning, and avoidable suffering should be avoided. But when suffering can't be escaped, how we bear it can give it meaning. Frankl encourages finding purpose even in pain, for example by helping others who face something similar." }
+    ],
+    "actions": [
+      "Write down your answer to the question: what is my why right now?",
+      "Next time something goes wrong, pause and choose your response deliberately.",
+      "Identify one way your daily work helps someone else."
+    ],
+    "whoFor": "Anyone facing hardship or searching for purpose, and readers interested in psychology and philosophy.",
+    "critique": "The second part on logotherapy is more technical and less gripping, and some readers question how far camp observations generalize.",
+    "library": true
+  },
+  {
+    "id": "lib-thinking-fast-slow",
+    "title": "Thinking, Fast and Slow",
+    "author": "Daniel Kahneman",
+    "year": 2011,
+    "category": "Psychology",
+    "oneLiner": "Our quick, intuitive mind makes predictable errors, and knowing its biases helps us decide better.",
+    "overview": "Nobel prize-winning psychologist Daniel Kahneman describes two modes of thinking. System 1 is fast, automatic and intuitive; System 2 is slow, effortful and deliberate. System 1 handles most of life well but relies on shortcuts that lead to systematic errors, or biases, such as anchoring, the availability heuristic and overconfidence. Kahneman also explains prospect theory, which shows how we fear losses more than we value equal gains, and the difference between the experiencing self and the remembering self. Packed with experiments, the book changed how economists, policymakers and businesses think about human decision-making.",
+    "ideas": [
+      { "title": "Two systems run your thinking", "body": "System 1 recognizes faces, reads emotions and answers 2 + 2 instantly. System 2 does long division and weighs complex choices, but it is lazy and tires easily. Most of the time System 1 runs the show and System 2 approves its suggestions. Knowing this helps you spot when a decision deserves slower, deliberate thought." },
+      { "title": "Anchors pull our estimates", "body": "Numbers we see first, even random ones, influence later estimates. A high asking price makes a house seem worth more; a suggested donation shapes what we give. Before negotiating or estimating, form your own number independently, and be suspicious of the first figure on the table." },
+      { "title": "What comes to mind easily feels more likely", "body": "We judge how common something is by how easily examples come to mind. Dramatic events like plane crashes feel more likely than they are, while quiet risks are underestimated. When assessing a risk, look for actual statistics rather than relying on memorable stories." },
+      { "title": "Losses loom larger than gains", "body": "Prospect theory shows that losing $100 hurts roughly twice as much as gaining $100 pleases. This loss aversion makes us cling to bad investments and reject favorable bets. When making a decision, consider it as part of many similar decisions over time, rather than reacting to the pain of a single possible loss." },
+      { "title": "We are overconfident in our stories", "body": "System 1 builds coherent stories from limited information and feels sure of them, a tendency Kahneman summarizes as what you see is all there is. Experts' long-term forecasts are often barely better than chance. Ask what information you're missing, and use base rates, how similar cases usually turn out, before trusting your gut." },
+      { "title": "The remembering self makes our choices", "body": "We judge experiences by their peak moment and how they end, not by their total length. A holiday with a bad final day can be remembered as worse than it was. Since memory guides future choices, pay attention to endings: finish meetings, trips and projects on a positive note." }
+    ],
+    "actions": [
+      "Before your next big decision, write down the base rate: how often do similar cases succeed?",
+      "In your next negotiation, decide your own number before hearing the other side's.",
+      "Hold a quick pre-mortem: imagine a plan failed a year from now and list why."
+    ],
+    "whoFor": "Curious readers, investors and decision-makers who want to understand how judgment goes wrong.",
+    "critique": "It is long and dense, and a few studies it cites, especially on priming, have not held up in later replication attempts.",
+    "library": true
+  },
+  {
+    "id": "lib-influence",
+    "title": "Influence",
+    "author": "Robert B. Cialdini",
+    "year": 1984,
+    "category": "Psychology",
+    "oneLiner": "A handful of psychological principles trigger automatic yeses, and knowing them helps you persuade ethically and resist manipulation.",
+    "overview": "Robert Cialdini spent years studying salespeople, fundraisers and advertisers to understand why people say yes. He identified principles that work as mental shortcuts: reciprocity, commitment and consistency, social proof, liking, authority and scarcity, with unity added in later editions. Each shortcut usually serves us well but can be exploited by people who know how to trigger it. The book explains the research behind each principle, shows how compliance professionals use them, and offers advice on how to defend yourself. It is a classic in both marketing and everyday psychology.",
+    "ideas": [
+      { "title": "Reciprocity: we repay what we receive", "body": "People feel obliged to return favors, even small or unrequested ones, which is why free samples and gifts boost sales. Used honestly, giving first builds goodwill. To protect yourself, accept gifts graciously, but recognize when a favor is really a sales tactic, and feel free to judge the offer on its own merits." },
+      { "title": "Commitment and consistency", "body": "Once we take a stand, especially in writing or in public, we feel pressure to behave consistently with it. Salespeople use this with small initial requests that lead to larger ones. You can use it for good by writing down your goals and sharing them. Watch for situations where you're being nudged step by step into something you'd never agree to at once." },
+      { "title": "Social proof: we follow the crowd", "body": "When we're unsure what to do, we look to what others are doing, especially people similar to us. Reviews, testimonials and bestseller labels all trade on this. Social proof is often useful, but crowds can be wrong or manufactured. Check whether the evidence is genuine and whether those people really resemble you." },
+      { "title": "Liking: we say yes to people we like", "body": "We're more easily persuaded by people who are similar to us, who compliment us, who cooperate with us and who are physically attractive. Building genuine rapport is fair; manufactured friendliness is a tactic. If you notice you like a salesperson unusually quickly, separate your feelings about them from your judgment of the deal." },
+      { "title": "Authority: we defer to experts", "body": "Titles, uniforms and confident manners make us more likely to comply, even when the authority has no relevant expertise. Ask two questions: is this person truly an expert on this topic, and how honest are they likely to be with me here? Real authorities often admit a weakness before making their strongest point." },
+      { "title": "Scarcity: we want what's rare", "body": "Limited-time offers and only a few left messages increase desire because we hate missing out. Information that seems restricted also feels more valuable. When you feel a rush of urgency, pause and ask whether you want the thing for its usefulness or because it's scarce. Real value doesn't disappear in 24 hours." }
+    ],
+    "actions": [
+      "Spot one example of each principle in ads or emails you see this week.",
+      "Before your next impulse purchase triggered by a deadline, wait one day.",
+      "When asking for help, give something useful first, with no strings attached."
+    ],
+    "whoFor": "Marketers, salespeople, negotiators and anyone who wants to recognize and resist manipulation.",
+    "critique": "Some examples feel dated, and the principles are better at explaining persuasion than predicting it in specific situations.",
+    "library": true
+  },
+  {
+    "id": "lib-how-to-win-friends",
+    "title": "How to Win Friends and Influence People",
+    "author": "Dale Carnegie",
+    "year": 1936,
+    "category": "Communication",
+    "oneLiner": "People respond to genuine interest, appreciation and respect, so make others feel important and see things from their side.",
+    "overview": "Dale Carnegie's classic, one of the best-selling self-help books ever, distills practical rules for getting along with people. He groups them into fundamental techniques for handling people, ways to make people like you, ways to win people to your way of thinking and ways to change people without causing resentment. The core message is simple: people care most about themselves, so show sincere interest in them, appreciate them honestly, avoid criticism and arguments, and let them feel ideas are their own. Though the examples are old, the advice remains widely used in sales, management and everyday life.",
+    "ideas": [
+      { "title": "Don't criticize, condemn or complain", "body": "Criticism puts people on the defensive and makes them justify themselves rather than change. Carnegie shows that even people who did terrible things rarely blamed themselves. Instead of criticizing, try to understand why someone acted as they did. When change is needed, approach it in ways that let them save face." },
+      { "title": "Give honest, sincere appreciation", "body": "One of the deepest human desires is to feel important. Genuine appreciation, specific and honest, not flattery, meets that need and builds goodwill. Look for something you truly value in the people around you and tell them. Most people hear criticism far more often than praise." },
+      { "title": "Become genuinely interested in others", "body": "You can make more friends in two months by being interested in other people than in two years trying to get them interested in you. Ask questions, remember names, smile and listen. Encourage others to talk about themselves, and talk in terms of their interests rather than your own." },
+      { "title": "Avoid arguments", "body": "You can't win an argument: even if you prove your point, the other person resents it and isn't persuaded. Carnegie advises avoiding arguments wherever possible and never telling someone flatly they're wrong. Admit your own mistakes quickly and openly, which disarms the other side." },
+      { "title": "Let others feel the idea is theirs", "body": "People are more committed to ideas they believe they discovered. Ask questions that lead them toward a conclusion, start with points of agreement and get them saying yes early. See things from their point of view and appeal to their nobler motives. This turns persuasion into collaboration." },
+      { "title": "Change people without resentment", "body": "When you must correct someone, start with praise and honest appreciation, call attention to mistakes indirectly, mention your own mistakes first and ask questions rather than giving orders. Give people a fine reputation to live up to and make the fault seem easy to correct. People improve faster when they feel respected." }
+    ],
+    "actions": [
+      "Give one person specific, sincere appreciation today.",
+      "In your next conversation, ask three questions about the other person before talking about yourself.",
+      "Next time you disagree, find one point of agreement and start there."
+    ],
+    "whoFor": "Anyone who wants to improve relationships at work or home, especially in sales, leadership or customer-facing roles.",
+    "critique": "Some techniques can feel manipulative if used without sincerity, and many stories reflect the business world of the 1930s.",
+    "library": true
+  },
+  {
+    "id": "lib-extreme-ownership",
+    "title": "Extreme Ownership",
+    "author": "Jocko Willink and Leif Babin",
+    "year": 2015,
+    "category": "Leadership",
+    "oneLiner": "Leaders own everything in their world, good and bad, and teams succeed when leaders stop blaming and start fixing.",
+    "overview": "Former US Navy SEAL officers Jocko Willink and Leif Babin draw on combat experience in Iraq to teach leadership principles for business and life. Each chapter pairs a battlefield story with a business example and a principle. The central idea is extreme ownership: leaders take full responsibility for everything that affects their mission, including their team's failures. Other principles include believing in the mission, keeping things simple, prioritizing and executing, decentralizing command and leading both down and up the chain. The book is direct, demanding and practical.",
+    "ideas": [
+      { "title": "Take extreme ownership", "body": "When things go wrong, effective leaders don't blame others or circumstances. They own the mistake, explain what they'll do differently and fix it. This sets the tone for the whole team: when the leader takes responsibility, others follow. Next time a project fails, start by asking what you could have done differently." },
+      { "title": "There are no bad teams, only bad leaders", "body": "The authors tell of training exercises where swapping leaders between a winning and a losing team quickly reversed results. A team's performance reflects the standards its leader accepts. What you tolerate becomes the norm, so be clear about expectations and enforce them consistently." },
+      { "title": "Believe in the mission", "body": "Leaders must understand and believe in why a task matters before they can convince their team. If you don't understand a decision from above, ask questions until you do. Once you're convinced, explain the why to your team, not just the what." },
+      { "title": "Keep plans simple", "body": "Complex plans fail when things go wrong, because people can't remember or adapt them. Make plans and instructions simple, clear and concise, so everyone understands their role. Test this by asking team members to explain the plan back to you." },
+      { "title": "Prioritize and execute", "body": "When overwhelmed by multiple problems, leaders should relax, look around and make a call. Identify the highest priority, focus everyone on it, then move to the next. Trying to tackle everything at once leads to failure on all fronts." },
+      { "title": "Decentralize command and lead up the chain", "body": "Teams should be small enough to manage, with junior leaders empowered to make decisions within a clear intent. Leaders also need to lead up: if your boss doesn't support you, take responsibility for helping them understand what you need, rather than complaining about them." }
+    ],
+    "actions": [
+      "Think of a recent failure and write down what you could have done differently.",
+      "Explain the why behind your next request to your team or family.",
+      "When overwhelmed, pick one top priority and finish it before starting anything else."
+    ],
+    "whoFor": "Managers, team leaders and anyone who wants a direct, no-excuses approach to leadership.",
+    "critique": "The military framing and intense tone don't suit everyone, and the principles can feel repetitive across chapters.",
+    "library": true
+  }
+]
