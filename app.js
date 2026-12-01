@@ -9,7 +9,11 @@
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm";
   const MODEL = "claude-opus-5-5";
 
-  const TOPICS = ["Productivity", "Psychology", "Money", "Health", "Communication", "Learning", "Creativity", "Leadership"];
+  // Built-in categories. People can add their own in Settings (stored in S.categories).
+  const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
+  const TOPIC_RENAME = { "Money": "Investing & Money", "Productivity": "Time management" }; // from version 1
+  const renameTopic = (t) => TOPIC_RENAME[t] || t;
+  let TOPICS = [...BASE_TOPICS];
 
   // Original sample ideas, written for this app.
   const SAMPLE = [
@@ -45,7 +49,7 @@
     ["Leadership", "Disagree in private, align in public", "Debate decisions openly within the team, but once a call is made, support it together. Mixed signals in front of others erode trust faster than any single wrong decision.", "Disagree and commit"],
     ["Leadership", "Make it safe to bring bad news early", "If people get blamed for problems, they hide them until they are huge. Thank the person who raises an issue, then focus on the fix. Early warnings are the cheapest problems you will ever solve.", "Psychological safety"],
     ["Leadership", "Delegate outcomes, not steps", "Handing someone a checklist makes them a pair of hands. Describe the result you need and the limits they must respect, then let them choose how. They grow, and you get your time back.", "Outcome delegation"]
-  ].map(([topic, title, body, src], i) => ({ id: "s" + (i + 1), topic, title, body, source: "Concept · " + src }));
+  ].map(([topic, title, body, src], i) => ({ id: "s" + (i + 1), topic: renameTopic(topic), title, body, source: "Concept · " + src }));
 
   const EXAMPLE_TEXT = `Most people try to build habits by relying on motivation, but motivation is unreliable. It rises and falls with mood, sleep and stress. A better approach is to design your environment so the habit becomes the easy default.
 
@@ -60,7 +64,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   const defaults = () => ({
     onboarded: false, interests: [], goal: 5, theme: "system",
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
-    apiKey: "", installDismissed: false
+    apiKey: "", installDismissed: false,
+    categories: [], books: [], booksDone: {}, bookChecks: {}
   });
   let S = defaults();
   try {
@@ -68,6 +73,16 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     if (raw) S = Object.assign(defaults(), JSON.parse(raw));
   } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  function migrate() {
+    S.interests = [...new Set(S.interests.map(renameTopic))];
+    S.mine.forEach(i => { i.topic = renameTopic(i.topic); });
+    if (!Array.isArray(S.categories)) S.categories = [];
+    if (!Array.isArray(S.books)) S.books = [];
+  }
+  function refreshTopics() {
+    TOPICS = [...BASE_TOPICS, ...S.categories.filter(c => !BASE_TOPICS.includes(c))];
+  }
+  migrate(); refreshTopics(); save();
 
   // ---------- dates ----------
   const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -77,7 +92,11 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   const readToday = () => S.days[today()] || 0;
 
   // ---------- ideas ----------
-  const allIdeas = () => [...S.mine, ...SAMPLE];
+  const bookIdeas = (b) => (b.ideas || []).map((x, i) => ({
+    id: b.id + "-" + i, topic: b.category, title: x.title, body: x.body,
+    source: `Book · ${b.title}${b.author ? " by " + b.author : ""}`, book: b.id
+  }));
+  const allIdeas = () => [...S.mine, ...S.books.flatMap(bookIdeas), ...SAMPLE];
   const ideaById = (id) => allIdeas().find(i => i.id === id);
   const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -85,7 +104,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   // Daily order: your own new ideas, then your interests, then the rest; shuffled per day; read ones sink.
   function orderedIdeas(list) {
     const t = today();
-    const score = (i) => (S.read[i.id] ? 1000 : 0) + (i.mine ? 0 : (S.interests.includes(i.topic) ? 100 : 200)) + (hash(i.id + t) % 97);
+    const score = (i) => (S.read[i.id] ? 1000 : 0) + (i.mine ? 0 : (S.interests.includes(i.topic) ? 100 : 200)) + (i.book ? -50 : 0) + (hash(i.id + t) % 97);
     return [...list].sort((a, b) => score(a) - score(b));
   }
 
@@ -176,10 +195,11 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const stashed = isStashed(idea.id);
     let armed = false;
     return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
-      h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null),
+      h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
-      idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
+      idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
+      : idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
       opts.preview ? null : h("div", { class: "card-foot" },
         h("span", { style: "flex:1" }),
         idea.mine ? h("button", { class: "icon-btn only", "aria-label": "Delete this idea", title: "Delete", onclick: (e) => {
@@ -319,7 +339,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     auth: "Your API key was rejected. Check it in Settings.",
     credit: "Your Anthropic account is out of credit or over its spending limit.",
     network: "Couldn't reach Claude. Check your connection and try again.",
-    no_key: "Add your Anthropic API key in Settings to extract ideas.",
+    no_key: "Add your Anthropic API key in Settings to use Claude.",
     unavailable: "AI extraction isn't available here."
   };
 
@@ -345,8 +365,10 @@ ${text}
     try { return JSON.parse(t); } catch (e) {}
     const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
     if (fence) { try { return JSON.parse(fence[1]); } catch (e) {} }
-    const a = t.indexOf("["), b = t.lastIndexOf("]");
-    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+    for (const [o, c] of [["{", "}"], ["[", "]"]]) {
+      const a = t.indexOf(o), b = t.lastIndexOf(c);
+      if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+    }
     throw { code: "invalid_json" };
   }
 
@@ -355,7 +377,8 @@ ${text}
   let sdkP = null;
   const getSdk = () => (sdkP ||= import(SDK_URL).catch((e) => { sdkP = null; throw e; }));
 
-  async function runExtraction(prompt, signal) {
+  // One Claude call that returns parsed JSON. Inside Claude: the viewer's account. Installed: the owner's API key.
+  async function runClaude(prompt, signal) {
     if (IN_CLAUDE) {
       const sample = await getSample();
       if (!sample) throw { code: "unavailable" };
@@ -396,12 +419,13 @@ ${text}
   function viewFeed() {
     const q = query.trim().toLowerCase();
     const pool = allIdeas().filter(i =>
-      (topicFilter === "All" || (topicFilter === "Yours" ? i.mine : i.topic === topicFilter)) &&
+      (topicFilter === "All" || (topicFilter === "Yours" ? i.mine : topicFilter === "From books" ? i.book : i.topic === topicFilter)) &&
       (!q || (i.title + " " + i.body + " " + i.topic + " " + (i.source || "")).toLowerCase().includes(q)));
     const ideas = orderedIdeas(pool);
     const unread = ideas.filter(i => !S.read[i.id]);
     const done = Math.min(readToday(), S.goal);
-    const chips = ["All", ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
+    const chips = ["All", ...(S.books.length ? ["From books"] : []), ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
+    if (!chips.includes(topicFilter)) topicFilter = "All";
     const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
     return [
@@ -433,7 +457,7 @@ ${text}
     busy = true; statusErr = false; statusMsg = "Reading and pulling out the key ideas. This can take up to a minute."; preview = []; render();
     ctl = new AbortController();
     try {
-      const out = await runExtraction(buildPrompt(draft.title.trim(), text.slice(0, 20000)), ctl.signal);
+      const out = await runClaude(buildPrompt(draft.title.trim(), text.slice(0, 20000)), ctl.signal);
       const arr = Array.isArray(out) ? out : (Array.isArray(out?.ideas) ? out.ideas : []);
       const stamp = Date.now();
       preview = arr.filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 8).map((x, i) => ({
@@ -522,7 +546,6 @@ ${text}
 
   function viewProgress() {
     const totalRead = Object.keys(S.read).length;
-    const stashed = new Set(Object.values(S.stash).flat()).size;
     // 12-week heatmap, columns are weeks (Sun..Sat), ending this week
     const end = new Date(); const start = new Date(); start.setDate(end.getDate() - end.getDay() - 7 * 11);
     const cells = [];
@@ -539,13 +562,245 @@ ${text}
       h("div", { class: "stats" },
         h("div", { class: "stat" }, h("b", null, String(liveStreak())), h("span", null, "day streak")),
         h("div", { class: "stat" }, h("b", null, String(totalRead)), h("span", null, "ideas read")),
-        h("div", { class: "stat" }, h("b", null, String(stashed)), h("span", null, "stashed"))),
+        h("div", { class: "stat" }, h("b", null, String(Object.keys(S.booksDone).length)), h("span", null, "books finished"))),
       h("h2", { class: "sub" }, "Last 12 weeks"),
       h("div", { class: "heat" },
         h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, cells),
         h("div", { class: "heat-legend" }, "Less", h("span", { class: "heat-grid", style: "display:flex;gap:4px" }, h("i", { style: "width:12px;height:12px" }), h("i", { class: "l1", style: "width:12px;height:12px" }), h("i", { class: "l2", style: "width:12px;height:12px" }), h("i", { class: "l3", style: "width:12px;height:12px" })), `Goal (${S.goal})`, h("span", { style: "margin-left:auto" }, `Best day: ${best}`))),
       h("h2", { class: "sub" }, "Read by topic"),
       h("div", { class: "topic-bars" }, byTopic.map(x => h("div", { class: "tb" }, h("span", null, x.t), h("div", { class: "track" }, h("span", { style: `width:${x.n / max * 100}%` })), h("em", null, String(x.n)))))
+    ];
+  }
+
+  // ---------- books: 5-minute summaries ----------
+  const bookForm = { title: "", author: "", category: "auto", notes: "" };
+  let bookBusy = false, bookCtl = null, bookStatus = "", bookErr = false, bookTimer = null, bookStart = 0;
+  let suggestCat = null, suggestions = [], suggestBusy = false, suggestStatus = "", shelfFilter = "All";
+  const bookById = (id) => S.books.find(b => b.id === id);
+  const wordCount = (b) => [b.overview, ...(b.ideas || []).flatMap(x => [x.title, x.body]), ...(b.actions || []), b.whoFor, b.critique].join(" ").split(/\s+/).filter(Boolean).length;
+  const bookMinutes = (b) => Math.max(1, Math.round(wordCount(b) / 220));
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  function bookPrompt(f) {
+    const notes = f.notes.trim().slice(0, 20000);
+    return `You write "5-minute summaries" of nonfiction books for a reading app.
+
+Book requested: "${f.title.trim()}"${f.author.trim() ? ` by ${f.author.trim()}` : ""}.
+${notes ? `The reader added their own notes or excerpts from the book. Treat them as the main source and fill gaps from what you know:\n"""\n${notes}\n"""\n` : ""}
+If you are not confident you know this specific book's actual content${notes ? " and the notes are too thin to summarize" : ""}, reply with only {"known": false, "reason": "<one short sentence>"}. Never guess or invent what a book says.
+
+Otherwise reply with only one JSON object:
+{
+  "known": true,
+  "title": "<the book's exact title>",
+  "author": "<author name(s)>",
+  "year": <first publication year as a number, or null>,
+  "category": "<the best fit from: ${TOPICS.join(", ")}>",
+  "oneLiner": "<the book's core message in one sentence, at most 25 words>",
+  "overview": "<120-160 words: what the book argues, how, and why it matters>",
+  "ideas": [ { "title": "<a claim, at most 10 words>", "body": "<80-120 words in plain language, with one concrete example or a way to apply it>" } ],
+  "actions": [ "<one specific thing to try this week>" ],
+  "whoFor": "<one sentence on who gets the most out of this book>",
+  "critique": "<one or two sentences on the book's main limits or common criticisms>"
+}
+Give 6 to 8 ideas in the order the book presents them, and 3 to 5 actions.
+Write entirely in your own words. Do not quote the book except for a few words at a time.
+Aim for 1,000 to 1,200 words in total so it reads in about 5 minutes.`;
+  }
+
+  function suggestPrompt(cat) {
+    const have = S.books.map(b => `${b.title} (${b.author})`).join("; ");
+    return `Suggest 6 real, well-regarded nonfiction books for someone who wants to learn about "${cat}".
+Mix classics with a couple of newer titles. Only suggest books you are sure exist, with the correct author.
+${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply with only a JSON array of objects: [{"title": "...", "author": "...", "year": 2018, "why": "<what the reader will get from it, at most 20 words>"}]`;
+  }
+
+  const cleanStr = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+  async function summarizeBook() {
+    if (bookBusy) return;
+    if (bookForm.title.trim().length < 2) { bookStatus = "Type the book's title first."; bookErr = true; render(); return; }
+    const dup = S.books.find(b => norm(b.title) === norm(bookForm.title) && !bookForm.notes.trim());
+    if (dup) { location.hash = "#book-" + dup.id; toast("You already have this book"); return; }
+    bookBusy = true; bookErr = false; bookStart = Date.now();
+    const tick = () => { bookStatus = `Claude is reading up on “${bookForm.title.trim()}” and writing your summary… ${Math.round((Date.now() - bookStart) / 1000)}s`; const el = document.getElementById("bookStatus"); if (el) el.textContent = bookStatus; };
+    tick(); render(); bookTimer = setInterval(tick, 1000);
+    bookCtl = new AbortController();
+    try {
+      const out = await runClaude(bookPrompt(bookForm), bookCtl.signal);
+      if (!out || out.known === false) {
+        bookErr = true;
+        bookStatus = `Claude doesn't know this book well enough to summarize it${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Check the title and author, or paste some notes or a chapter in “Add your own notes”.`;
+        return;
+      }
+      const ideas = (Array.isArray(out.ideas) ? out.ideas : []).filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 10)
+        .map(x => ({ title: cleanStr(x.title, 140), body: cleanStr(x.body, 1200) }));
+      if (ideas.length < 3) throw { code: "invalid_json" };
+      const cat = bookForm.category !== "auto" ? bookForm.category : (TOPICS.includes(out.category) ? out.category : "Self-help");
+      const book = {
+        id: "b" + Date.now().toString(36),
+        title: cleanStr(out.title, 160) || bookForm.title.trim(),
+        author: cleanStr(out.author, 120) || bookForm.author.trim(),
+        year: Number.isFinite(out.year) ? out.year : null,
+        category: cat,
+        oneLiner: cleanStr(out.oneLiner, 300),
+        overview: cleanStr(out.overview, 2000),
+        ideas,
+        actions: (Array.isArray(out.actions) ? out.actions : []).filter(a => typeof a === "string").slice(0, 6).map(a => a.trim().slice(0, 300)),
+        whoFor: cleanStr(out.whoFor, 300),
+        critique: cleanStr(out.critique, 500),
+        fromNotes: !!bookForm.notes.trim(),
+        added: today()
+      };
+      S.books.unshift(book); save();
+      Object.assign(bookForm, { title: "", author: "", category: "auto", notes: "" });
+      bookStatus = ""; buzz([15, 30, 15]);
+      location.hash = "#book-" + book.id;
+    } catch (e) {
+      bookErr = e?.code !== "cancelled";
+      bookStatus = e?.code === "cancelled" ? "Stopped." : (ERR[e?.code] || ("Something went wrong reaching Claude. " + (e?.message ? "(" + e.message.slice(0, 140) + ")" : "Try again.")));
+    } finally { clearInterval(bookTimer); bookBusy = false; bookCtl = null; render(); }
+  }
+
+  async function suggestBooks(cat) {
+    suggestCat = cat; suggestions = []; suggestBusy = true; suggestStatus = `Finding books on ${cat}…`; render();
+    try {
+      const out = await runClaude(suggestPrompt(cat), new AbortController().signal);
+      suggestions = (Array.isArray(out) ? out : []).filter(x => x && typeof x.title === "string").slice(0, 8)
+        .map(x => ({ title: cleanStr(x.title, 160), author: cleanStr(x.author, 120), year: Number.isFinite(x.year) ? x.year : null, why: cleanStr(x.why, 200) }));
+      suggestStatus = suggestions.length ? "" : "No suggestions came back. Try again.";
+    } catch (e) {
+      suggestStatus = ERR[e?.code] || "Couldn't get suggestions. Try again.";
+    } finally { suggestBusy = false; render(); }
+  }
+
+  function cover(b, big) {
+    const hue = hash(b.title) % 360;
+    return h("div", { class: "cover" + (big ? " big" : ""), style: `--h:${hue}`, "aria-hidden": "true" },
+      h("span", { class: "cover-title" }, b.title), big && b.author ? h("span", { class: "cover-author" }, b.author) : null);
+  }
+
+  function viewBooks() {
+    const titleIn = h("input", { id: "bookTitle", value: bookForm.title, placeholder: "e.g. The Psychology of Money", maxlength: "160", autocomplete: "off", oninput: (e) => bookForm.title = e.target.value });
+    const authorIn = h("input", { id: "bookAuthor", value: bookForm.author, placeholder: "Optional, helps Claude find the right book", maxlength: "120", autocomplete: "off", oninput: (e) => bookForm.author = e.target.value });
+    const catSel = h("select", { id: "bookCat", onchange: (e) => bookForm.category = e.target.value },
+      h("option", { value: "auto" }, "Let Claude choose"), TOPICS.map(t => h("option", { value: t }, t)));
+    catSel.value = bookForm.category;
+    const notesIn = h("textarea", { id: "bookNotes", placeholder: "Paste your highlights, notes or a chapter. Claude will base the summary on them.", style: "min-height:120px", oninput: (e) => bookForm.notes = e.target.value });
+    notesIn.value = bookForm.notes;
+    const needsKey = !IN_CLAUDE && !S.apiKey;
+    const cats = ["All", ...TOPICS.filter(t => S.books.some(b => b.category === t))];
+    if (!cats.includes(shelfFilter)) shelfFilter = "All";
+    const shelf = S.books.filter(b => shelfFilter === "All" || b.category === shelfFilter);
+    return [
+      h("h1", { class: "view-title" }, "Books"),
+      h("p", { class: "lede" }, "Get the key ideas of any nonfiction book in about 5 minutes."),
+      needsKey ? h("div", { class: "notice" },
+        h("span", null, "Book summaries are written by Claude. Add your Anthropic API key to use them in the installed app."),
+        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add API key"))) : null,
+      h("section", { class: "group", "aria-label": "Summarize a book" },
+        h("h3", null, "Summarize a book"),
+        h("label", { class: "field", for: "bookTitle", style: "margin:0" }, "Title", titleIn),
+        h("label", { class: "field", for: "bookAuthor", style: "margin:0" }, "Author", authorIn),
+        h("label", { class: "field", for: "bookCat", style: "margin:0" }, "Category", catSel),
+        h("details", { class: "more", open: bookForm.notes ? true : null }, h("summary", null, "Add your own notes (optional)"),
+          h("label", { class: "field", for: "bookNotes", style: "margin:10px 0 0" }, notesIn, h("span", { class: "hint" }, "Useful for less famous books, or to focus on the parts you read."))),
+        h("div", { class: "row" },
+          h("button", { class: "btn", disabled: bookBusy || needsKey, onclick: summarizeBook }, bookBusy ? "Writing summary…" : "Summarize in 5 min"),
+          bookBusy ? h("button", { class: "btn ghost", onclick: () => bookCtl?.abort() }, "Stop") : null),
+        h("div", { class: "status" + (bookErr ? " err" : ""), id: "bookStatus", role: "status", style: "margin:0" }, bookStatus)),
+
+      h("h2", { class: "sub" }, "Find something to read"),
+      h("div", { class: "chips", role: "toolbar", "aria-label": "Suggest books by category" },
+        TOPICS.map(t => h("button", { class: "chip", "aria-pressed": String(suggestCat === t), disabled: suggestBusy || needsKey, onclick: () => suggestBooks(t) }, t))),
+      suggestStatus ? h("div", { class: "status", role: "status" }, suggestStatus) : null,
+      suggestions.length ? h("div", { class: "suggest-list" }, suggestions.map(s => {
+        const have = S.books.find(b => norm(b.title) === norm(s.title));
+        return h("div", { class: "suggest" },
+          h("div", { class: "suggest-meta" }, h("b", null, s.title), h("span", { class: "hint" }, [s.author, s.year].filter(Boolean).join(" · ")), s.why ? h("span", { class: "hint" }, s.why) : null),
+          have ? h("a", { class: "btn ghost", href: "#book-" + have.id }, "Open")
+               : h("button", { class: "btn ghost", disabled: bookBusy, onclick: () => { Object.assign(bookForm, { title: s.title, author: s.author, category: suggestCat || "auto", notes: "" }); window.scrollTo(0, 0); summarizeBook(); } }, "Summarize"));
+      })) : null,
+
+      h("h2", { class: "sub" }, `Your library${S.books.length ? ` (${S.books.length})` : ""}`),
+      S.books.length > 1 ? h("div", { class: "chips", role: "toolbar", "aria-label": "Filter library" },
+        cats.map(t => h("button", { class: "chip", "aria-pressed": String(shelfFilter === t), onclick: () => { shelfFilter = t; render(); } }, t))) : null,
+      shelf.length ? h("div", { class: "shelf" }, shelf.map(b => h("a", { class: "shelf-row", href: "#book-" + b.id },
+        cover(b),
+        h("span", { class: "meta" }, h("b", null, b.title), h("span", { class: "hint" }, b.author || ""),
+          h("span", { class: "shelf-tags" }, `${b.category} · ${bookMinutes(b)} min`, S.booksDone[b.id] ? h("span", { class: "done-tag" }, "Finished") : null)),
+        icon("right"))))
+        : h("div", { class: "empty" }, "No books yet. Type a title above, or tap a category to get suggestions.")
+    ];
+  }
+
+  function viewBook(id) {
+    const b = bookById(id);
+    if (!b) return [h("a", { class: "back", href: "#books" }, "← Books"), h("div", { class: "empty" }, "This book isn't in your library any more.")];
+    const ideas = bookIdeas(b);
+    const done = !!S.booksDone[b.id];
+    const checks = S.bookChecks[b.id] || {};
+    let delArmed = false;
+    const shareBook = async () => {
+      const text = `${b.title}${b.author ? " by " + b.author : ""}\n\n${b.oneLiner}\n\nKey ideas:\n${b.ideas.map((x, i) => `${i + 1}. ${x.title}`).join("\n")}`;
+      if (!IN_CLAUDE && navigator.share) { try { await navigator.share({ title: b.title, text }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(text); toast("Copied to clipboard"); } catch (e) { toast("Couldn't copy."); }
+    };
+    return [
+      h("a", { class: "back", href: "#books" }, "← Books"),
+      h("div", { class: "book-head" },
+        cover(b, true),
+        h("div", { class: "book-meta" },
+          h("div", { class: "eyebrow" }, b.category, h("span", { "aria-hidden": "true" }, "·"), `${bookMinutes(b)} min read`, b.year ? [h("span", { "aria-hidden": "true" }, "·"), String(b.year)] : null),
+          h("h1", { class: "view-title", style: "margin:4px 0 2px" }, b.title),
+          b.author ? h("div", { class: "hint", style: "font-size:15px" }, "by " + b.author) : null)),
+      b.oneLiner ? h("p", { class: "one-liner" }, h("span", { class: "hl" }, b.oneLiner)) : null,
+      h("div", { class: "book-actions" },
+        h("button", { class: "btn", onclick: () => openReader(ideas, b.title) }, icon("play"), "Read as cards"),
+        h("button", { class: "btn ghost" + (done ? " done-btn" : ""), "aria-pressed": String(done), onclick: () => {
+          if (done) delete S.booksDone[b.id]; else { S.booksDone[b.id] = today(); toast("Marked as finished"); buzz([15, 30, 15]); }
+          save(); render();
+        } }, icon("check"), done ? "Finished" : "Mark finished"),
+        h("button", { class: "icon-btn only", style: "height:46px;width:46px", "aria-label": "Share book summary", onclick: shareBook }, icon("share"))),
+
+      h("h2", { class: "sub" }, "The big picture"),
+      h("p", { class: "prose" }, b.overview),
+
+      h("h2", { class: "sub" }, `${b.ideas.length} key ideas`),
+      h("ol", { class: "idea-list" }, ideas.map((idea, i) => {
+        const stashed = isStashed(idea.id);
+        const read = !!S.read[idea.id];
+        return h("li", { class: "idea-item" },
+          h("span", { class: "idea-num", "aria-hidden": "true" }, String(i + 1)),
+          h("div", { class: "idea-main" },
+            h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
+            h("p", null, idea.body),
+            h("div", { class: "row", style: "gap:8px" },
+              h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(idea.id); render(); } }, icon("check"), read ? "Read" : "Mark read"),
+              h("button", { class: "icon-btn" + (stashed ? " on" : ""), onclick: () => openStashSheet(idea.id) }, icon("stash"), stashed ? "Stashed" : "Stash"))));
+      })),
+
+      b.actions?.length ? [
+        h("h2", { class: "sub" }, "Try this week"),
+        h("div", { class: "group", style: "gap:4px" }, b.actions.map((a, i) => h("label", { class: "check-row", for: `act-${i}`, style: i === b.actions.length - 1 ? "border:0" : null },
+          h("input", { type: "checkbox", id: `act-${i}`, checked: !!checks[i], onchange: (e) => { S.bookChecks[b.id] = { ...(S.bookChecks[b.id] || {}), [i]: e.target.checked }; save(); if (e.target.checked) buzz(10); } }),
+          h("span", null, a))))
+      ] : null,
+
+      b.whoFor ? [h("h2", { class: "sub" }, "Who it's for"), h("p", { class: "prose" }, b.whoFor)] : null,
+      b.critique ? [h("h2", { class: "sub" }, "Where it falls short"), h("p", { class: "prose" }, b.critique)] : null,
+
+      h("p", { class: "hint", style: "margin-top:22px" }, b.fromNotes
+        ? "Summary written by Claude from your notes and its knowledge of the book. It may contain mistakes."
+        : "Summary written by Claude from its knowledge of the book. It may contain mistakes, so check anything important against the book."),
+      h("div", { class: "row", style: "margin-top:8px" },
+        h("button", { class: "btn danger", onclick: (e) => {
+          if (!delArmed) { delArmed = true; e.currentTarget.textContent = "Tap again to remove this book"; return; }
+          S.books = S.books.filter(x => x.id !== b.id);
+          delete S.booksDone[b.id]; delete S.bookChecks[b.id];
+          for (const k of Object.keys(S.stash)) S.stash[k] = S.stash[k].filter(x => !x.startsWith(b.id + "-"));
+          for (const k of Object.keys(S.read)) if (k.startsWith(b.id + "-")) delete S.read[k];
+          save(); toast("Book removed"); location.hash = "#books";
+        } }, icon("trash"), "Remove book"))
     ];
   }
 
@@ -583,7 +838,7 @@ ${text}
         if (!data || typeof data !== "object" || !data.stash || !data.read) throw new Error("bad");
         const keepKey = S.apiKey;
         S = Object.assign(defaults(), data, { apiKey: keepKey });
-        save(); applyTheme(); toast("Backup restored"); render();
+        migrate(); refreshTopics(); save(); applyTheme(); toast("Backup restored"); render();
       } catch (err) { toast("That file isn't a Kernel backup."); }
     } });
     return [
@@ -597,6 +852,20 @@ ${text}
         h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(S.interests.includes(t)), onclick: () => {
           S.interests = S.interests.includes(t) ? S.interests.filter(x => x !== t) : [...S.interests, t]; save(); render();
         } }, t, S.interests.includes(t) ? icon("check") : null)))),
+      h("section", { class: "group" },
+        h("h3", null, "Categories"),
+        h("span", { class: "hint" }, "Add your own topics, like Stoicism or Real estate. They show up in the feed, for book suggestions and when Claude sorts ideas."),
+        S.categories.length ? h("div", { class: "row", style: "gap:8px" }, S.categories.map(c => h("span", { class: "chip cat-chip" }, c,
+          h("button", { class: "cat-x", "aria-label": `Remove ${c}`, onclick: () => {
+            S.categories = S.categories.filter(x => x !== c); S.interests = S.interests.filter(x => x !== c); refreshTopics(); save(); toast(`Removed ${c}. Books and ideas in it are kept.`); render();
+          } }, icon("close"))))) : null,
+        h("form", { class: "row", onsubmit: (e) => {
+          e.preventDefault();
+          const v = e.target.elements.newCat.value.trim().replace(/\s+/g, " ").slice(0, 30);
+          if (!v) return;
+          if (TOPICS.some(t => t.toLowerCase() === v.toLowerCase())) { toast(`${v} is already a category`); return; }
+          S.categories.push(v); S.interests.push(v); refreshTopics(); save(); toast(`Added ${v}`); render();
+        } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "newCat", name: "newCat", placeholder: "New category", maxlength: "30", autocomplete: "off" })), h("button", { class: "btn ghost", type: "submit" }, icon("plus"), "Add"))),
       h("section", { class: "group" },
         h("h3", null, "Appearance"),
         seg([["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], S.theme, v => S.theme = v)),
@@ -627,8 +896,12 @@ ${text}
           IN_CLAUDE ? null : h("button", { class: "btn ghost", onclick: () => fileIn.click() }, "Restore"),
           fileIn,
           h("button", { class: "btn danger", onclick: (e) => {
-            if (resetArmed) { const k = S.apiKey; S = defaults(); S.apiKey = k; save(); applyTheme(); toast("Everything was reset"); render(); return; }
-            resetArmed = true; e.currentTarget.textContent = "Tap again to erase all progress";
+            if (resetArmed) {
+              const { apiKey, books, categories, mine, interests, goal, theme } = S;
+              S = Object.assign(defaults(), { apiKey, books, categories, mine, interests, goal, theme, onboarded: true });
+              refreshTopics(); save(); applyTheme(); toast("Progress reset. Your books and ideas are kept."); render(); return;
+            }
+            resetArmed = true; e.currentTarget.textContent = "Tap again to clear streaks, reads and stashes";
           } }, "Reset progress"))),
       h("p", { class: "hint", style: "text-align:center;margin-top:20px" }, "Kernel · sample ideas are original summaries of well-known concepts.")
     ];
@@ -645,7 +918,7 @@ ${text}
       const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, [0, 1, 2].map(i => h("i", { class: i <= step ? "on" : "" })));
       if (step === 0) inner.replaceChildren(dots,
         h("h1", null, "Big ideas, ", h("span", { class: "hl" }, "one minute"), " at a time."),
-        h("p", { class: "lede", style: "font-size:17px" }, "Kernel gives you short, useful ideas from books, articles and talks. Stash the ones you like, build a daily habit, and turn your own reading into cards with Claude."),
+        h("p", { class: "lede", style: "font-size:17px" }, "Kernel gives you short, useful ideas and 5-minute book summaries. Stash the ones you like, build a daily habit, and turn your own reading into cards with Claude."),
         h("button", { class: "btn block", onclick: () => { step = 1; draw(); } }, "Get started"));
       else if (step === 1) inner.replaceChildren(dots,
         h("h1", null, "What do you want to get better at?"),
@@ -664,16 +937,18 @@ ${text}
   }
 
   // ---------- routing ----------
-  const VIEWS = { feed: viewFeed, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings };
-  const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : "feed"; };
+  const VIEWS = { feed: viewFeed, books: viewBooks, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings };
+  const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : (/^book-[a-z0-9]+$/.test(v) ? v : "feed"); };
   function render() {
-    const v = current();
+    const route = current();
+    const v = route.startsWith("book-") ? "books" : route;
     const s = liveStreak();
     const pill = document.getElementById("streakPill");
     pill.classList.toggle("live", S.lastDay === today());
     document.getElementById("streakNum").textContent = String(s);
     document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    document.getElementById("view").replaceChildren(...[VIEWS[v]()].flat(4).filter(Boolean));
+    const viewFn = route.startsWith("book-") ? () => viewBook(route.slice(5)) : VIEWS[v];
+    document.getElementById("view").replaceChildren(...[viewFn()].flat(4).filter(Boolean));
   }
   function renderKeepFocus(id) {
     const el = document.getElementById(id); const pos = el?.selectionStart;
