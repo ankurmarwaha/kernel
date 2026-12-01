@@ -1,4 +1,4 @@
-# Kernel
+﻿# Kernel
 
 Bite-sized ideas from books, articles and talks. Stash the ones you like, keep a daily reading streak, and turn your own reading into idea cards with Claude.
 
@@ -11,6 +11,7 @@ Kernel is an installable web app (PWA). Open it on your phone and add it to your
 - **Stashes**: collections you can create, rename and review
 - **Daily goal and streak**, plus a 12-week activity heatmap
 - **Books**: type any nonfiction title and Claude writes a 5-minute summary (big picture, 6–8 key ideas, actions to try, who it's for, limits). It can also suggest books by category, and you can paste your own notes for less famous books
+- **Chapters**: look up a book's chapters, pick one from a dropdown and read a 2-minute summary or a 10-minute deep dive. Paste text from your own copy for the most faithful version
 - **Your own categories**: add topics like Stoicism or Real estate in Settings
 - **Extract**: paste an article and Claude turns it into idea cards
 - **Works offline** once installed; back up and restore your data as JSON

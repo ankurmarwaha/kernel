@@ -192,6 +192,16 @@ details.more[open] summary::before { content: "− "; }
 .idea-main h3 { margin: 2px 0 0; font-size: 18px; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
 .idea-main p { margin: 0; font-family: var(--f-read); font-size: 16.5px; line-height: 1.55; }
 .btn.done-btn { color: var(--good); border-color: var(--good); }
+.chapters { margin-top: 8px; scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
+.status:empty { display: none; }
+.chapters select { font-size: 15px; }
+.chapter-read { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 4px; min-width: 0; }
+.chapter-read h3 { margin: 0; font-size: 22px; line-height: 1.2; letter-spacing: -.015em; text-wrap: balance; }
+.chapter-read h4 { margin: 6px 0 -4px; font-size: 16px; }
+.chapter-read .prose { font-size: 17px; }
+.points { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-family: var(--f-read); font-size: 16px; line-height: 1.5; }
+.takeaway { font-family: var(--f-read); font-size: 18px; line-height: 1.5; margin: 4px 0 0; }
+.chapter-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
 .book-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 46px; gap: 8px; margin: 4px 0 8px; }
 .book-actions .btn { padding: 12px 8px; white-space: nowrap; }
 .cover-title { overflow-wrap: anywhere; }

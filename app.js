@@ -733,6 +733,185 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
     ];
   }
 
+  // ---------- chapters: list, quick summary, deep dive ----------
+  // Stored on the book: b.chapters = {edition, list:[{label,title,gist}]}, b.chapterSums = {idx: {quick, deep}}.
+  // Chapter reads live in S.read under "<bookId>-ch<idx>" so they count toward the daily goal.
+  const CH = { bookId: null, idx: 0, depth: "quick", busy: false, status: "", err: false, ctl: null, timer: null, ownText: "" };
+  const chKey = (b, i) => `${b.id}-ch${i}`;
+  const DEPTHS = { quick: { label: "Quick summary", short: "Quick", mins: "2 min" }, deep: { label: "Deep dive", short: "Deep dive", mins: "10 min" } };
+  const chName = (c) => (c.label && !/^\d+$/.test(c.label) ? c.label + ": " : "") + c.title;
+
+  function chapterListPrompt(b) {
+    return `List the chapters of the nonfiction book "${b.title}"${b.author ? ` by ${b.author}` : ""}.
+Use the most widely read edition and say which edition that is.
+Only list chapters if you are confident of the book's actual table of contents. If you are not, reply with only {"known": false, "reason": "<one short sentence>"}. Never invent chapter titles.
+Reply with only one JSON object:
+{"known": true, "edition": "<edition and year>", "chapters": [{"label": "<e.g. Chapter 1, Introduction, Postscript>", "title": "<chapter title as printed>", "gist": "<what the chapter covers, at most 15 words>"}]}
+Keep the book's order. Include an introduction, postscript or appendix only if it is a substantial part of the book.`;
+  }
+
+  function chapterPrompt(b, c, depth, ownText) {
+    const src = ownText.trim().slice(0, 80000);
+    const head = `You write chapter summaries for a reading app.
+Book: "${b.title}"${b.author ? ` by ${b.author}` : ""}${b.chapters?.edition ? ` (${b.chapters.edition})` : ""}.
+Chapter: ${chName(c)}.
+${src ? `The reader pasted this chapter's text from their own copy. Base the summary on it:\n"""\n${src}\n"""\n` : ""}
+If you are not confident what this specific chapter says${src ? " and the pasted text is too thin to work from" : ""}, reply with only {"known": false, "reason": "<one short sentence>"}. Never invent content.
+Write entirely in your own words. Do not quote the book except for a few words at a time.
+`;
+    if (depth === "quick") return head + `Reply with only one JSON object:
+{"known": true, "summary": "<180-250 words: the chapter's argument and main points>", "keyPoints": ["<3 to 5 short points>"], "takeaway": "<one sentence on what to do or remember>"}`;
+    return head + `This is a detailed guided walkthrough of the chapter, about a 10-minute read (1,500 to 2,000 words in total). It explains the chapter section by section; it is not a reproduction of the text.
+Reply with only one JSON object:
+{"known": true, "intro": "<80-120 words: what the chapter sets out to show>", "sections": [{"heading": "<short heading>", "body": "<200-320 words>"}], "example": "<60-140 words: a worked example applying the chapter's main idea today, or an empty string>", "keyPoints": ["<5 to 7 short points>"], "takeaway": "<one sentence on what to do or remember>"}
+Give 4 to 6 sections that follow the order of the chapter.`;
+  }
+
+  function chStartTimer(msg) {
+    const t0 = Date.now();
+    const tick = () => { CH.status = `${msg} ${Math.round((Date.now() - t0) / 1000)}s`; const el = document.getElementById("chStatus"); if (el) el.textContent = CH.status; };
+    tick(); CH.timer = setInterval(tick, 1000);
+  }
+  function chFail(e) {
+    CH.err = e?.code !== "cancelled";
+    CH.status = e?.code === "cancelled" ? "Stopped." : (ERR[e?.code] || ("Something went wrong reaching Claude. " + (e?.message ? "(" + e.message.slice(0, 140) + ")" : "Try again.")));
+  }
+  const strList = (v, n, max) => (Array.isArray(v) ? v : []).filter(x => typeof x === "string" && x.trim()).slice(0, n).map(x => x.trim().slice(0, max));
+
+  async function findChapters(b) {
+    if (CH.busy) return;
+    Object.assign(CH, { bookId: b.id, busy: true, err: false, ctl: new AbortController() });
+    chStartTimer("Looking up the chapters…"); render();
+    try {
+      const out = await runClaude(chapterListPrompt(b), CH.ctl.signal);
+      if (!out || out.known === false) { CH.err = true; CH.status = `Claude isn't sure of this book's chapters${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}.`; return; }
+      const list = (Array.isArray(out.chapters) ? out.chapters : []).filter(c => c && typeof c.title === "string" && c.title.trim()).slice(0, 80)
+        .map(c => ({ label: cleanStr(c.label, 40), title: cleanStr(c.title, 160), gist: cleanStr(c.gist, 200) }));
+      if (!list.length) throw { code: "invalid_json" };
+      b.chapters = { edition: cleanStr(out.edition, 160), list };
+      b.chapterSums = b.chapterSums || {};
+      CH.idx = 0; CH.status = ""; save(); buzz(15);
+    } catch (e) { chFail(e); }
+    finally { clearInterval(CH.timer); CH.busy = false; CH.ctl = null; render(); }
+  }
+
+  async function summarizeChapter(b, idx, depth) {
+    if (CH.busy) return;
+    const c = b.chapters.list[idx];
+    Object.assign(CH, { bookId: b.id, idx, depth, busy: true, err: false, ctl: new AbortController() });
+    chStartTimer(depth === "deep" ? "Writing a deep dive of this chapter. This can take a minute or two…" : "Summarizing this chapter…"); render();
+    try {
+      const out = await runClaude(chapterPrompt(b, c, depth, CH.ownText), CH.ctl.signal);
+      if (!out || out.known === false) {
+        CH.err = true;
+        CH.status = `Claude doesn't know this chapter well enough${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Paste the chapter text from your copy under “Use my own copy” and try again.`;
+        return;
+      }
+      let sum;
+      if (depth === "quick") {
+        sum = { summary: cleanStr(out.summary, 3000), keyPoints: strList(out.keyPoints, 6, 300), takeaway: cleanStr(out.takeaway, 400) };
+        if (!sum.summary) throw { code: "invalid_json" };
+      } else {
+        sum = {
+          intro: cleanStr(out.intro, 1500),
+          sections: (Array.isArray(out.sections) ? out.sections : []).filter(s => s && typeof s.body === "string").slice(0, 8).map(s => ({ heading: cleanStr(s.heading, 120), body: cleanStr(s.body, 4000) })),
+          example: cleanStr(out.example, 1500), keyPoints: strList(out.keyPoints, 8, 300), takeaway: cleanStr(out.takeaway, 400)
+        };
+        if (!sum.sections.length) throw { code: "invalid_json" };
+      }
+      sum.fromText = !!CH.ownText.trim(); sum.at = today();
+      b.chapterSums = b.chapterSums || {};
+      b.chapterSums[idx] = { ...(b.chapterSums[idx] || {}), [depth]: sum };
+      CH.status = ""; CH.ownText = ""; save(); buzz(15);
+    } catch (e) { chFail(e); }
+    finally { clearInterval(CH.timer); CH.busy = false; CH.ctl = null; render(); }
+  }
+
+  function chapterReading(b, idx, depth, sum) {
+    const c = b.chapters.list[idx];
+    const key = chKey(b, idx);
+    const read = !!S.read[key];
+    const n = b.chapters.list.length;
+    const words = [sum.summary, sum.intro, ...(sum.sections || []).map(s => s.body), sum.example, ...(sum.keyPoints || []), sum.takeaway].join(" ").split(/\s+/).filter(Boolean).length;
+    const go = (d) => { CH.idx = idx + d; CH.status = ""; CH.err = false; render(); document.getElementById("chapters")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    return h("article", { class: "chapter-read" },
+      h("div", { class: "eyebrow" }, c.label || `Chapter ${idx + 1}`, h("span", { "aria-hidden": "true" }, "·"), DEPTHS[depth].label, h("span", { "aria-hidden": "true" }, "·"), `${Math.max(1, Math.round(words / 220))} min read`),
+      h("h3", null, c.title),
+      depth === "quick" ? h("p", { class: "prose" }, sum.summary) : [
+        sum.intro ? h("p", { class: "prose" }, sum.intro) : null,
+        sum.sections.map(s => [s.heading ? h("h4", null, s.heading) : null, h("p", { class: "prose" }, s.body)]),
+        sum.example ? [h("h4", null, "Putting it to work"), h("p", { class: "prose" }, sum.example)] : null
+      ],
+      sum.keyPoints?.length ? [h("h4", null, "Key points"), h("ul", { class: "points" }, sum.keyPoints.map(p => h("li", null, p)))] : null,
+      sum.takeaway ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, sum.takeaway)) : null,
+      h("p", { class: "hint" }, sum.fromText ? "Written by Claude from the chapter text you pasted." : "Written by Claude from its knowledge of the book. Chapter details can differ between editions."),
+      h("div", { class: "chapter-foot" },
+        h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(key); buzz(10); render(); } }, icon("check"), read ? "Read" : "Mark read"),
+        h("span", { style: "flex:1" }),
+        idx > 0 ? h("button", { class: "icon-btn", "aria-label": "Previous chapter", onclick: () => go(-1) }, icon("left"), "Prev") : null,
+        idx < n - 1 ? h("button", { class: "icon-btn", "aria-label": "Next chapter", onclick: () => { if (!read) markRead(key, { onlyAdd: true }); go(1); } }, "Next", icon("right")) : null));
+  }
+
+  function chapterSection(b) {
+    const mine = CH.bookId === b.id;
+    const busyHere = mine && CH.busy;
+    const statusEl = h("div", { class: "status" + (mine && CH.err ? " err" : ""), id: "chStatus", role: "status", style: "margin:0" }, mine ? CH.status : "");
+    const needsKey = !IN_CLAUDE && !S.apiKey;
+    if (!b.chapters?.list?.length) {
+      return h("section", { class: "group chapters", id: "chapters", "aria-label": "Chapters" },
+        h("h3", null, "Chapters"),
+        h("span", { class: "hint" }, "Find this book's chapters, then read a quick summary or a deep dive of any chapter you choose."),
+        h("div", { class: "row" },
+          h("button", { class: "btn ghost", disabled: CH.busy || needsKey, onclick: () => findChapters(b) }, busyHere ? "Finding chapters…" : "Find chapters"),
+          busyHere ? h("button", { class: "btn ghost", onclick: () => CH.ctl?.abort() }, "Stop") : null),
+        needsKey ? h("span", { class: "hint" }, "Add your API key in Settings first.") : null,
+        statusEl);
+    }
+    if (!mine) Object.assign(CH, { bookId: b.id, idx: 0, status: "", err: false, ownText: "" });
+    const list = b.chapters.list;
+    const idx = Math.min(CH.idx, list.length - 1);
+    const c = list[idx];
+    const sums = (b.chapterSums || {})[idx] || {};
+    const sum = sums[CH.depth];
+    const readCount = list.filter((_, i) => S.read[chKey(b, i)]).length;
+    const sel = h("select", { id: "chSelect", "aria-label": "Choose a chapter", disabled: CH.busy, onchange: (e) => { CH.idx = Number(e.target.value); CH.status = ""; CH.err = false; CH.ownText = ""; render(); } },
+      list.map((ch, i) => {
+        const have = (b.chapterSums || {})[i];
+        const mark = S.read[chKey(b, i)] ? " ✓" : have ? " •" : "";
+        return h("option", { value: String(i) }, `${i + 1}. ${ch.title}${mark}`);
+      }));
+    sel.value = String(idx);
+    const ownIn = h("textarea", { id: "chOwn", placeholder: "Paste the chapter text from your own ebook or notes. It stays on this device and is only sent to Claude for this summary.", style: "min-height:110px", oninput: (e) => CH.ownText = e.target.value });
+    ownIn.value = CH.ownText;
+    return h("section", { class: "group chapters", id: "chapters", "aria-label": "Chapters" },
+      h("div", { class: "row", style: "justify-content:space-between" },
+        h("h3", null, `Chapters (${list.length})`),
+        h("span", { class: "key-state", style: "color:var(--muted)" }, `${readCount}/${list.length} read`)),
+      b.chapters.edition ? h("span", { class: "hint" }, `Based on: ${b.chapters.edition}`) : null,
+      h("label", { class: "field", for: "chSelect", style: "margin:0" }, "Chapter", sel),
+      c.gist ? h("span", { class: "hint" }, c.gist) : null,
+      h("div", { class: "seg", role: "group", "aria-label": "Summary length" }, Object.entries(DEPTHS).map(([k, d]) =>
+        h("button", { "aria-pressed": String(CH.depth === k), disabled: CH.busy, onclick: () => { CH.depth = k; CH.status = ""; CH.err = false; render(); } }, `${d.short} · ${d.mins}`, sums[k] ? " ✓" : ""))),
+      sum ? null : [
+        h("details", { class: "more", open: CH.ownText ? true : null }, h("summary", null, "Use my own copy (optional)"),
+          h("label", { class: "field", for: "chOwn", style: "margin:10px 0 0" }, ownIn)),
+        h("div", { class: "row" },
+          h("button", { class: "btn", disabled: CH.busy || needsKey, onclick: () => summarizeChapter(b, idx, CH.depth) },
+            busyHere ? "Writing…" : (CH.depth === "deep" ? "Write deep dive" : "Summarize chapter")),
+          busyHere ? h("button", { class: "btn ghost", onclick: () => CH.ctl?.abort() }, "Stop") : null)
+      ],
+      statusEl,
+      sum ? chapterReading(b, idx, CH.depth, sum) : null,
+      sum ? h("div", { class: "row" },
+        h("button", { class: "btn ghost", disabled: CH.busy, onclick: () => {
+          b.chapterSums[idx] = { ...sums }; delete b.chapterSums[idx][CH.depth]; save(); CH.status = ""; render();
+        } }, "Rewrite this summary")) : null,
+      h("details", { class: "more" }, h("summary", null, "Wrong chapter list?"),
+        h("div", { class: "row", style: "margin-top:10px" },
+          h("span", { class: "hint", style: "flex:1;min-width:0" }, "Chapter titles come from Claude's knowledge and may differ from your edition."),
+          h("button", { class: "btn ghost", disabled: CH.busy, onclick: () => { delete b.chapters; delete b.chapterSums; save(); CH.idx = 0; findChapters(b); } }, "Look up again"))));
+  }
+
   function viewBook(id) {
     const b = bookById(id);
     if (!b) return [h("a", { class: "back", href: "#books" }, "← Books"), h("div", { class: "empty" }, "This book isn't in your library any more.")];
@@ -761,6 +940,8 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
           save(); render();
         } }, icon("check"), done ? "Finished" : "Mark finished"),
         h("button", { class: "icon-btn only", style: "height:46px;width:46px", "aria-label": "Share book summary", onclick: shareBook }, icon("share"))),
+
+      chapterSection(b),
 
       h("h2", { class: "sub" }, "The big picture"),
       h("p", { class: "prose" }, b.overview),
