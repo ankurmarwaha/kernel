@@ -9,7 +9,7 @@
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm";
   const MODEL = "claude-opus-5-5";
   // Set after deploying /worker (see worker/README.md), e.g. "https://kernel-beta.yourname.workers.dev"
-  const BETA_SERVER = "";
+  const BETA_SERVER = "https://kernel-beta.kernel-beta.workers.dev";
   const APP_URL = "https://ankurmarwaha.github.io/kernel/";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).

@@ -1,4 +1,4 @@
-name = "kernel-beta"
+﻿name = "kernel-beta"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
@@ -7,18 +7,17 @@ compatibility_flags = ["nodejs_compat"]
 # then paste the id it prints below.
 [[kv_namespaces]]
 binding = "USAGE"
-id = "PASTE_KV_NAMESPACE_ID_HERE"
+id = "a768ad37195d4ec7b0163bb13a5d16b3"
 
 [vars]
-# Comma-separated invite codes. One per friend makes usage and feedback easy to tell apart.
-INVITE_CODES = "CHANGE-ME-1,CHANGE-ME-2"
 # Units per invite per day. Costs: suggestion 1, extract 1, chapter list 1, quick chapter 1, book 2, deep dive 3.
-DAILY_UNITS = "20"
+DAILY_UNITS = "10"
 # Units for everyone together per day.
-GLOBAL_DAILY_UNITS = "300"
+GLOBAL_DAILY_UNITS = "100"
 # Sites allowed to call this server.
 ALLOWED_ORIGINS = "https://ankurmarwaha.github.io,http://localhost:8765"
 
 # Secrets are set with wrangler, never written in this file:
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put ADMIN_TOKEN
+#   npx wrangler secret put INVITE_CODES   (comma-separated; kept secret because this repo is public)

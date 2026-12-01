@@ -28,14 +28,17 @@ Run these commands in PowerShell from this `worker` folder.
    ```
    Copy the `id` it prints into `wrangler.toml`, replacing `PASTE_KV_NAMESPACE_ID_HERE`.
 
-4. **Choose invite codes.** In `wrangler.toml`, set `INVITE_CODES` to one code per friend, for example `"sam-4k2p,priya-9x7d,alex-3m8q"`. Use letters, numbers and dashes, at least 4 characters. Codes aren't secret passwords, but make them hard to guess.
+4. **Choose invite codes**, one per friend, for example `sam-4k2p,priya-9x7d,alex-3m8q`: letters, numbers and dashes, at least 4 characters, hard to guess. Keep them in `invites.local.txt`, which git ignores. **Never put them in `wrangler.toml`: this repo is public.**
 
-5. **Add your secrets.** Each command asks you to paste a value. It isn't shown on screen or saved in any file.
+5. **Add your secrets.** Each command asks you to paste a value. It isn't shown on screen or saved in the repo.
    ```powershell
    npx wrangler secret put ANTHROPIC_API_KEY
    npx wrangler secret put ADMIN_TOKEN
+   npx wrangler secret put INVITE_CODES
    ```
-   For `ADMIN_TOKEN`, make up a long random password. You'll use it to read feedback.
+   For `ADMIN_TOKEN`, make up a long random password. You'll use it to read feedback. For `INVITE_CODES`, paste the comma-separated list.
+
+   If PowerShell says scripts are disabled, use `npx.cmd` instead of `npx`.
 
 6. **Deploy**
    ```powershell
@@ -62,10 +65,10 @@ Invoke-RestMethod https://kernel-beta.<your-subdomain>.workers.dev/admin/usage -
 ```
 
 ## Everyday changes
-- **Add or remove a friend:** edit `INVITE_CODES` in `wrangler.toml`, then `npx wrangler deploy`.
+- **Add or remove a friend:** update the list in `invites.local.txt`, then run `npx wrangler secret put INVITE_CODES` and paste the new list. It takes effect right away.
 - **Change limits:** edit `DAILY_UNITS` or `GLOBAL_DAILY_UNITS`, then deploy.
 - **Replace your API key** (yours expires on 31 December): run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the new key. No redeploy is needed.
-- **Switch the beta off:** set `INVITE_CODES = ""` and deploy, or delete the Worker in the Cloudflare dashboard.
+- **Switch the beta off:** set the `INVITE_CODES` secret to a single dash (`-`), or delete the Worker in the Cloudflare dashboard.
 
 ## Notes
 - Usage counts use Cloudflare KV, which can lag by a few seconds, so limits are approximate. The Anthropic spend limit is the real safety net.

@@ -49,9 +49,15 @@ function json(req, env, status, body) {
 }
 const fail = (req, env, status, code, message) => json(req, env, status, { error: { code, message } });
 
+// Invite codes look like "name-x7k2pq": letters/digits, a dash, then at least 3 more characters.
+// Parsing tokens this way ignores stray spaces, line breaks or a heading pasted along with the list.
+const INVITE_SHAPE = /^[A-Za-z0-9]+-[A-Za-z0-9-]{3,}$/;
+function inviteList(env) {
+  return (env.INVITE_CODES || "").split(/[\s,;]+/).map(s => s.trim()).filter(s => INVITE_SHAPE.test(s) && s.length <= 40);
+}
 function validInvite(env, code) {
-  if (!code) return false;
-  return (env.INVITE_CODES || "").split(",").map(s => s.trim()).filter(Boolean).includes(code);
+  if (!code || !INVITE_SHAPE.test(code)) return false;
+  return inviteList(env).includes(code);
 }
 
 async function addUsage(env, invite, units) {
