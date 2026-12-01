@@ -1,0 +1,37 @@
+# Kernel
+
+Bite-sized ideas from books, articles and talks. Stash the ones you like, keep a daily reading streak, and turn your own reading into idea cards with Claude.
+
+Kernel is an installable web app (PWA). Open it on your phone and add it to your home screen.
+
+## Features
+
+- **Feed** of short idea cards, ordered by your interests, with search and topic filters
+- **Focus reader**: one card at a time; swipe left for the next card
+- **Stashes**: collections you can create, rename and review
+- **Daily goal and streak**, plus a 12-week activity heatmap
+- **Extract**: paste an article and Claude turns it into idea cards
+- **Works offline** once installed; back up and restore your data as JSON
+
+## AI extraction
+
+The installed app calls the Claude API with your own Anthropic API key, which you add in **Settings**. The key is stored only on your device and sent only to `api.anthropic.com`. Each extraction costs a few cents. This setup is meant for personal use. Don't share a build that has a key in it.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | Installable app shell |
+| `kernel.html` | The same app as a Claude artifact (AI runs on the viewer's Claude account) |
+| `app.js`, `app.css` | All app logic and styles, shared by both |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Install metadata, offline cache and icons |
+
+## Run locally
+
+```
+python -m http.server 8765
+```
+
+Then open http://localhost:8765.
+
+When you change app files, bump `VERSION` in `sw.js` so installed copies update.

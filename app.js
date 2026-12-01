@@ -1,0 +1,694 @@
+/* Kernel: bite-sized ideas, stashes and streaks.
+   Runs two ways:
+   - inside Claude (artifact): AI extraction uses the viewer's Claude account via claude.use("sample")
+   - as an installed web app: AI extraction uses the owner's own Anthropic API key, stored on the device */
+(() => {
+  "use strict";
+
+  const IN_CLAUDE = typeof window.claude?.use === "function";
+  const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm";
+  const MODEL = "claude-opus-5-5";
+
+  const TOPICS = ["Productivity", "Psychology", "Money", "Health", "Communication", "Learning", "Creativity", "Leadership"];
+
+  // Original sample ideas, written for this app.
+  const SAMPLE = [
+    ["Productivity", "Work expands to fill the time you give it", "If a task has a week, it tends to take a week. Give small tasks short, explicit deadlines, like 25 minutes for an email batch, and you will often finish in that window without losing quality.", "Parkinson's law"],
+    ["Productivity", "Decide once, not every morning", "Every small choice draws on the same limited focus. Turn recurring decisions into defaults: a fixed time for workouts, a standard lunch, a set day for planning. Save your deliberate thinking for choices that change.", "Decision defaults"],
+    ["Productivity", "Do the hard thing before checking messages", "Inboxes fill your morning with other people's priorities. Spend the first 60 to 90 minutes on one task that moves your main goal forward, then open email and chat. The urgent things will still be there.", "Deep work blocks"],
+    ["Productivity", "Name the next physical action", "“Plan the trip” is a project, not a task, so it sits on your list untouched. Rewrite it as the very next visible step, like “Text Sam to pick dates.” Clear actions are much easier to start.", "Next actions"],
+    ["Psychology", "Unfinished tasks stay on your mind", "Open loops keep nagging at your attention until they are closed or written down. Before you stop working, jot the next concrete step for each open task. Your mind treats the loop as handled and lets go.", "Zeigarnik effect"],
+    ["Psychology", "We judge by what comes to mind easily", "Vivid, recent or widely reported events feel more common than they are. Before estimating a risk, ask what the base rate actually is rather than how many examples you can recall.", "Availability heuristic"],
+    ["Psychology", "Losses feel about twice as strong as gains", "Losing $50 stings more than finding $50 pleases. That imbalance makes us hold bad investments and avoid useful risks. Ask yourself: if I didn't already own this, would I choose it today?", "Loss aversion"],
+    ["Psychology", "Your future self is a stranger", "People often treat their future self like someone else, which is why saving and exercise get postponed. Picture a specific day ten years from now in detail. Concrete images make future rewards feel real.", "Future self-continuity"],
+    ["Money", "Small fees compound just like returns", "A 1% yearly fee sounds tiny, but over 30 years it can take roughly a quarter of an investment's final value. When comparing funds or accounts, look at the ongoing fee first, then the headline return.", "Compounding costs"],
+    ["Money", "Pay yourself first, automatically", "Saving whatever is left at the end of the month usually means saving nothing. Set an automatic transfer on payday so the money moves before you see it. You adapt to spending what remains.", "Automatic saving"],
+    ["Money", "Price purchases in hours of work", "A $120 gadget feels different when you know it costs six hours of your working time after tax. Converting big prices into hours makes it easier to judge whether something is really worth it to you.", "Time-cost pricing"],
+    ["Money", "Wait 48 hours before non-essential buys", "Many impulse purchases lose their appeal after a short delay. Add items to a list with the date, and only buy if you still want them two days later. You keep what you value and skip the rest.", "Cooling-off rule"],
+    ["Health", "A short walk after meals steadies energy", "Ten to fifteen minutes of light walking after eating helps your muscles use glucose, which smooths the post-meal slump. It is one of the easiest habits to attach to something you already do every day.", "Post-meal activity"],
+    ["Health", "Consistent wake times beat long lie-ins", "Your body clock sets itself mostly by when you get up and see daylight. Waking at the same time every day, weekends included, makes falling asleep at night easier than trying to catch up on sleep.", "Circadian anchoring"],
+    ["Health", "Keep water where your hands already are", "People drink more when water is visible and within reach. Put a filled bottle on your desk and by your bed. Changing what is easy works better than relying on remembering.", "Environment design"],
+    ["Health", "Strength training protects you as you age", "Muscle mass declines steadily from middle age unless you use it. Two short sessions a week of squats, push-ups or rows help keep you strong, steady on your feet and independent for longer.", "Resistance training"],
+    ["Communication", "Lead with the conclusion, then the reasons", "Busy readers decide in the first two lines whether to keep going. Put your answer or request first, then the supporting points. If they stop early, they still got the part that matters.", "Bottom line up front"],
+    ["Communication", "Repeat back what you heard before replying", "A one-line summary of the other person's point, like “So the main worry is the deadline?”, shows you listened and catches misunderstandings early. Disagreements shrink when people feel understood first.", "Reflective listening"],
+    ["Communication", "Ask what a good outcome looks like", "Meetings drift when people want different things. Open with “What would make this time well spent?” You learn the real goal in a minute and can steer the rest of the conversation toward it.", "Outcome framing"],
+    ["Communication", "Praise specifics, not traits", "“You're so smart” is pleasant but vague. “The way you split that report into three questions made it easy to follow” tells people exactly what to repeat, and it feels more sincere.", "Specific feedback"],
+    ["Learning", "Spread practice out to remember more", "Reviewing material across several days beats one long cram session, even with the same total time. Each gap forces your brain to retrieve the memory, which makes it sturdier. Review new notes after 1 day, 3 days and 1 week.", "Spacing effect"],
+    ["Learning", "Explain it simply to find the gaps", "Try teaching a concept in plain words, as if to a curious twelve-year-old. The places where you reach for jargon or wave your hands are exactly where your understanding is thin. Go back to the source for those parts.", "Teach to learn"],
+    ["Learning", "Test yourself instead of rereading", "Rereading feels productive because the material looks familiar, but recognition is not recall. Close the book and write down what you remember, then check. The effort of retrieving is what builds memory.", "Retrieval practice"],
+    ["Learning", "Mix problem types when you practise", "Doing ten of the same exercise in a row feels smooth but teaches less. Shuffle different kinds of problems together so you have to choose the method each time, which is the skill real tests demand.", "Interleaving"],
+    ["Creativity", "Quantity leads to quality", "When you aim for many ideas, the good ones show up more often than when you wait for one perfect idea. Set a target, like 20 headlines in 10 minutes, and judge them only afterwards.", "Idea quotas"],
+    ["Creativity", "Constraints make ideas easier to find", "A blank page offers too many directions at once. Add a limit, like a 50-word story or a three-colour palette, and your brain has edges to push against. Limits narrow the search and spark invention.", "Creative constraints"],
+    ["Creativity", "Step away to let ideas incubate", "After working hard on a problem, a walk or shower often brings the answer. Your mind keeps connecting pieces in the background once you stop forcing it. Load up on the problem, then deliberately take a break.", "Incubation"],
+    ["Creativity", "Steal structures, not content", "Borrow the shape of something that works, like the pacing of a favourite talk or the layout of a well-designed page, then fill it with your own material. It's a reliable way to start without copying.", "Borrowed structure"],
+    ["Leadership", "Explain the why behind every request", "People do better work when they understand the purpose, because they can make good calls you didn't foresee. Add one sentence of context to each task: who it's for and what problem it solves.", "Commander's intent"],
+    ["Leadership", "Disagree in private, align in public", "Debate decisions openly within the team, but once a call is made, support it together. Mixed signals in front of others erode trust faster than any single wrong decision.", "Disagree and commit"],
+    ["Leadership", "Make it safe to bring bad news early", "If people get blamed for problems, they hide them until they are huge. Thank the person who raises an issue, then focus on the fix. Early warnings are the cheapest problems you will ever solve.", "Psychological safety"],
+    ["Leadership", "Delegate outcomes, not steps", "Handing someone a checklist makes them a pair of hands. Describe the result you need and the limits they must respect, then let them choose how. They grow, and you get your time back.", "Outcome delegation"]
+  ].map(([topic, title, body, src], i) => ({ id: "s" + (i + 1), topic, title, body, source: "Concept · " + src }));
+
+  const EXAMPLE_TEXT = `Most people try to build habits by relying on motivation, but motivation is unreliable. It rises and falls with mood, sleep and stress. A better approach is to design your environment so the habit becomes the easy default.
+
+Start by making the habit tiny. If you want to read more, commit to one page a night rather than a chapter. A tiny habit is hard to skip, and once you start you often do more.
+
+Next, attach the new habit to an existing routine. "After I pour my morning coffee, I will write three lines in my journal." The existing routine acts as a reliable trigger.
+
+Finally, remove friction for good habits and add friction for bad ones. Leave your running shoes by the door. Log out of social apps so opening them takes a few extra steps. Small changes in effort lead to large changes in behaviour over time.`;
+
+  // ---------- storage (per device, best effort) ----------
+  const KEY = "kernel-app-v2";
+  const defaults = () => ({
+    onboarded: false, interests: [], goal: 5, theme: "system",
+    read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
+    apiKey: "", installDismissed: false
+  });
+  let S = defaults();
+  try {
+    const raw = localStorage.getItem(KEY) || localStorage.getItem("kernel-proto-v1");
+    if (raw) S = Object.assign(defaults(), JSON.parse(raw));
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+  // ---------- dates ----------
+  const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const dayKey = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return ymd(d); };
+  const today = () => dayKey(0);
+  const liveStreak = () => (S.lastDay === today() || S.lastDay === dayKey(-1)) ? S.streak : 0;
+  const readToday = () => S.days[today()] || 0;
+
+  // ---------- ideas ----------
+  const allIdeas = () => [...S.mine, ...SAMPLE];
+  const ideaById = (id) => allIdeas().find(i => i.id === id);
+  const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+  // Daily order: your own new ideas, then your interests, then the rest; shuffled per day; read ones sink.
+  function orderedIdeas(list) {
+    const t = today();
+    const score = (i) => (S.read[i.id] ? 1000 : 0) + (i.mine ? 0 : (S.interests.includes(i.topic) ? 100 : 200)) + (hash(i.id + t) % 97);
+    return [...list].sort((a, b) => score(a) - score(b));
+  }
+
+  function markRead(id, opts = {}) {
+    if (S.read[id]) { if (!opts.onlyAdd) { delete S.read[id]; save(); } return; }
+    S.read[id] = today();
+    const t = today();
+    if (S.lastDay !== t) { S.streak = (S.lastDay === dayKey(-1)) ? S.streak + 1 : 1; S.lastDay = t; }
+    S.days[t] = (S.days[t] || 0) + 1;
+    save();
+    if (S.days[t] === S.goal) { toast("Daily goal reached. See you tomorrow."); buzz([20, 40, 20]); }
+  }
+
+  function applyTheme() {
+    const root = document.documentElement;
+    if (S.theme === "system") { if (!IN_CLAUDE) root.removeAttribute("data-theme"); }
+    else root.setAttribute("data-theme", S.theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(document.body).backgroundColor || "#f3f4f7";
+  }
+
+  // ---------- DOM helpers (text only, never markup) ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "style") el.setAttribute("style", v);
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "value") el.value = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const k of kids.flat(4)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
+    return el;
+  }
+  const ICONS = {
+    stash: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    play: '<path d="M7 4.5v15l12-7.5z"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>'
+  };
+  function icon(name) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+    s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = ICONS[name];
+    return s;
+  }
+  const buzz = (p) => { try { navigator.vibrate?.(p); } catch (e) {} };
+
+  let toastTimer;
+  function toast(msg) {
+    document.querySelector(".toast")?.remove();
+    const t = h("div", { class: "toast", role: "status" }, msg);
+    document.body.append(t);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2400);
+  }
+
+  const readSecs = (idea) => Math.max(10, Math.round((idea.title + " " + idea.body).split(/\s+/).length / 200 * 60 / 5) * 5);
+
+  async function shareIdea(idea) {
+    const text = `${idea.title}\n\n${idea.body}\n\n${idea.source || ""}`.trim();
+    if (!IN_CLAUDE && navigator.share) {
+      try { await navigator.share({ title: idea.title, text }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast("Copied to clipboard"); }
+    catch (e) { toast("Couldn't copy. Select the text to copy it."); }
+  }
+
+  function deleteIdea(id) {
+    S.mine = S.mine.filter(i => i.id !== id);
+    for (const k of Object.keys(S.stash)) S.stash[k] = S.stash[k].filter(x => x !== id);
+    delete S.read[id];
+    save(); toast("Idea deleted"); render();
+  }
+
+  function card(idea, opts = {}) {
+    const read = !!S.read[idea.id];
+    const stashed = isStashed(idea.id);
+    let armed = false;
+    return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
+      h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null),
+      h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
+      h("p", null, idea.body),
+      idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
+      opts.preview ? null : h("div", { class: "card-foot" },
+        h("span", { style: "flex:1" }),
+        idea.mine ? h("button", { class: "icon-btn only", "aria-label": "Delete this idea", title: "Delete", onclick: (e) => {
+          if (armed) return deleteIdea(idea.id);
+          armed = true; const b = e.currentTarget; b.style.color = "var(--warn)"; b.style.borderColor = "var(--warn)"; b.title = "Tap again to delete"; toast("Tap the bin again to delete");
+          setTimeout(() => { armed = false; b.style.color = ""; b.style.borderColor = ""; }, 3000);
+        } }, icon("trash")) : null,
+        h("button", { class: "icon-btn only", "aria-label": "Share idea", title: "Share", onclick: () => shareIdea(idea) }, icon("share")),
+        h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(idea.id); buzz(10); render(); } }, icon("check"), read ? "Read" : "Mark read"),
+        h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id) }, icon("stash"), stashed ? "Stashed" : "Stash")
+      )
+    );
+  }
+
+  // ---------- stash sheet ----------
+  function openStashSheet(id, onClose) {
+    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); onClose ? onClose() : render(); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const list = h("div");
+    const draw = () => {
+      list.replaceChildren(...Object.keys(S.stash).map((name, i) => {
+        const cid = "stash-c" + i;
+        return h("label", { class: "check-row", for: cid },
+          h("input", { type: "checkbox", id: cid, checked: S.stash[name].includes(id), onchange: (e) => {
+            const arr = S.stash[name];
+            if (e.target.checked) { if (!arr.includes(id)) arr.unshift(id); buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
+            save();
+          } }), name, h("span", { class: "hint", style: "margin-left:auto" }, String(S.stash[name].length)));
+      }));
+    };
+    draw();
+    const input = h("input", { id: "newColl", placeholder: "New stash, e.g. Morning routine", maxlength: "40", autocomplete: "off" });
+    const form = h("form", { class: "row", onsubmit: (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      if (!S.stash[name]) S.stash[name] = [];
+      if (!S.stash[name].includes(id)) S.stash[name].unshift(id);
+      input.value = ""; save(); draw(); buzz(10);
+    } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, input), h("button", { class: "btn ghost", type: "submit" }, "Add"));
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Stash idea" },
+        h("h4", null, "Stash this idea"), list, form, h("button", { class: "btn block", onclick: close }, "Done")));
+    document.body.append(scrim);
+    document.addEventListener("keydown", esc);
+  }
+
+  // ---------- focus reader (one card at a time, swipe) ----------
+  function openReader(ideas, startTitle) {
+    if (!ideas.length) { toast("Nothing unread here. Try another topic."); return; }
+    let idx = 0;
+    const deck = ideas;
+    const root = h("div", { class: "focus", role: "dialog", "aria-modal": "true", "aria-label": startTitle || "Reading" });
+    const close = () => { root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); };
+    const progress = h("div", { class: "focus-progress", "aria-hidden": "true" });
+    const counter = h("span", { class: "hint", style: "font-family:var(--f-mono)" });
+    const stage = h("div", { class: "focus-stage" });
+    const actions = h("div", { class: "focus-actions" });
+    root.append(
+      h("div", { class: "focus-top" }, h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")), progress, counter),
+      stage, actions);
+
+    function go(delta) {
+      if (delta > 0 && idx < deck.length) markRead(deck[idx].id, { onlyAdd: true });
+      idx = Math.max(0, Math.min(deck.length, idx + delta));
+      draw(delta);
+    }
+    function draw(dir = 0) {
+      progress.replaceChildren(...deck.map((_, i) => h("i", { class: i < idx ? "done" : "" })));
+      counter.textContent = idx < deck.length ? `${idx + 1}/${deck.length}` : "";
+      if (idx >= deck.length) {
+        stage.replaceChildren(h("div", { class: "focus-done" },
+          h("div", { class: "big" }, readToday() >= S.goal ? "Goal met" : "Nice"),
+          h("p", { class: "lede", style: "margin:0;text-align:center" }, `You read ${deck.length} idea${deck.length === 1 ? "" : "s"}. ${readToday()} of ${S.goal} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`),
+          h("button", { class: "btn", onclick: close }, "Back to feed")));
+        actions.replaceChildren();
+        return;
+      }
+      const idea = deck[idx];
+      const stashed = isStashed(idea.id);
+      const c = h("article", { class: "focus-card", tabindex: "-1" },
+        h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null),
+        h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
+        h("p", null, idea.body),
+        h("div", { class: "source", style: "white-space:normal" }, idea.source || ""));
+      if (dir) { c.style.transform = `translateX(${dir > 0 ? 40 : -40}px)`; c.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transform = ""; c.style.opacity = ""; })); }
+      attachSwipe(c);
+      stage.replaceChildren(c);
+      actions.replaceChildren(
+        h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id, () => draw()) }, icon("stash"), stashed ? "Stashed" : "Stash"),
+        h("button", { class: "icon-btn only", style: "width:48px", "aria-label": "Share idea", onclick: () => shareIdea(idea) }, icon("share")),
+        h("button", { class: "btn", onclick: () => { buzz(10); go(1); } }, idx === deck.length - 1 ? "Finish" : "Got it, next", icon("right")),
+        h("div", { class: "swipe-hint" }, "Swipe left for next, right to go back"));
+    }
+    function attachSwipe(el) {
+      let x0 = null, y0 = null, dx = 0, id = null, horiz = null;
+      el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button !== 0) return; x0 = e.clientX; y0 = e.clientY; dx = 0; horiz = null; id = e.pointerId; });
+      el.addEventListener("pointermove", (e) => {
+        if (x0 == null || e.pointerId !== id) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (horiz == null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { horiz = Math.abs(mx) > Math.abs(my); if (horiz) { el.setPointerCapture(id); el.classList.add("dragging"); } }
+        if (!horiz) return;
+        dx = mx; el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+      });
+      const end = () => {
+        if (x0 == null) return;
+        el.classList.remove("dragging");
+        if (horiz && dx < -80) { buzz(10); go(1); }
+        else if (horiz && dx > 80 && idx > 0) { go(-1); }
+        else el.style.transform = "";
+        x0 = null; horiz = null;
+      };
+      el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+    }
+    const onKey = (e) => {
+      if (document.querySelector(".scrim")) return;
+      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
+      else if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    document.body.append(root);
+    draw();
+  }
+
+  // ---------- AI extraction ----------
+  const ERR = {
+    not_granted: "Claude access wasn't allowed for this page, so extraction is off.",
+    sampling_disabled: "Claude isn't available on this account.",
+    rate_limited: "Too many requests right now. Wait a minute and try again.",
+    session_expired: "Your session expired. Sign in again and retry.",
+    refused: "Claude declined this text. Try a different source.",
+    invalid_json: "The answer came back in the wrong shape. Try again.",
+    prompt_too_large: "That text is too long. Paste a shorter section.",
+    empty_completion: "Nothing came back. Try a shorter or clearer text.",
+    auth: "Your API key was rejected. Check it in Settings.",
+    credit: "Your Anthropic account is out of credit or over its spending limit.",
+    network: "Couldn't reach Claude. Check your connection and try again.",
+    no_key: "Add your Anthropic API key in Settings to extract ideas.",
+    unavailable: "AI extraction isn't available here."
+  };
+
+  function buildPrompt(title, text) {
+    return `You turn source material into short, standalone "ideas" for a microlearning app.
+Read the text below and extract 3 to 6 of its most useful ideas.
+For each idea:
+- "title": a claim, not a label, at most 9 words.
+- "body": 2-3 sentences, 35-70 words, plain language, understandable without the source. Include one concrete example or action.
+- "topic": exactly one of ${TOPICS.join(", ")}.
+Use only what the text supports. Do not invent statistics.
+Reply with only a JSON array, e.g. [{"title":"...","body":"...","topic":"Learning"}].
+
+Source title: ${title || "(untitled)"}
+
+Text:
+"""
+${text}
+"""`;
+  }
+
+  function parseJsonLoose(t) {
+    try { return JSON.parse(t); } catch (e) {}
+    const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (fence) { try { return JSON.parse(fence[1]); } catch (e) {} }
+    const a = t.indexOf("["), b = t.lastIndexOf("]");
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+    throw { code: "invalid_json" };
+  }
+
+  let sampleP = null;
+  const getSample = () => (sampleP ||= (IN_CLAUDE ? window.claude.use("sample").catch(() => null) : Promise.resolve(null)));
+  let sdkP = null;
+  const getSdk = () => (sdkP ||= import(SDK_URL).catch((e) => { sdkP = null; throw e; }));
+
+  async function runExtraction(prompt, signal) {
+    if (IN_CLAUDE) {
+      const sample = await getSample();
+      if (!sample) throw { code: "unavailable" };
+      return await sample.json(prompt, { signal });
+    }
+    if (!S.apiKey) throw { code: "no_key" };
+    let mod;
+    try { mod = await getSdk(); } catch (e) { throw { code: "network" }; }
+    const Anthropic = mod.default || mod.Anthropic;
+    const client = new Anthropic({ apiKey: S.apiKey, dangerouslyAllowBrowser: true });
+    let res;
+    try {
+      res = await client.beta.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium" },
+        messages: [{ role: "user", content: prompt }]
+      }, { signal });
+    } catch (e) {
+      if (signal.aborted || e?.name === "AbortError" || (mod.APIUserAbortError && e instanceof mod.APIUserAbortError)) throw { code: "cancelled" };
+      if (mod.AuthenticationError && e instanceof mod.AuthenticationError) throw { code: "auth" };
+      if (mod.PermissionDeniedError && e instanceof mod.PermissionDeniedError) throw { code: "auth" };
+      if (mod.RateLimitError && e instanceof mod.RateLimitError) throw { code: "rate_limited" };
+      if (mod.BadRequestError && e instanceof mod.BadRequestError && /credit|balance|billing/i.test(String(e.message))) throw { code: "credit" };
+      if (mod.APIConnectionError && e instanceof mod.APIConnectionError) throw { code: "network" };
+      throw { code: "upstream", message: String(e?.message || e) };
+    }
+    if (res.stop_reason === "refusal") throw { code: "refused" };
+    const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
+    if (!text.trim()) throw { code: "empty_completion" };
+    return parseJsonLoose(text);
+  }
+
+  // ---------- views ----------
+  let topicFilter = "All", query = "";
+  function viewFeed() {
+    const q = query.trim().toLowerCase();
+    const pool = allIdeas().filter(i =>
+      (topicFilter === "All" || (topicFilter === "Yours" ? i.mine : i.topic === topicFilter)) &&
+      (!q || (i.title + " " + i.body + " " + i.topic + " " + (i.source || "")).toLowerCase().includes(q)));
+    const ideas = orderedIdeas(pool);
+    const unread = ideas.filter(i => !S.read[i.id]);
+    const done = Math.min(readToday(), S.goal);
+    const chips = ["All", ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
+    const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
+      oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
+    return [
+      installBanner(),
+      h("h1", { class: "view-title" }, greeting()),
+      h("section", { class: "today", "aria-label": "Today" },
+        h("div", { class: "today-row" },
+          h("strong", null, "Daily goal"),
+          h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Ideas read today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
+          h("small", null, `${done} / ${S.goal}`)),
+        h("button", { class: "btn block", disabled: !unread.length, onclick: () => openReader(unread.slice(0, Math.max(S.goal - done, 3)), "Reading") },
+          icon("play"), unread.length ? (done >= S.goal ? "Keep reading" : `Read ${Math.min(unread.length, Math.max(S.goal - done, 3))} ideas`) : "All caught up")),
+      h("label", { class: "search", for: "search" }, icon("search"), searchIn),
+      h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
+        chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; render(); } }, t))),
+      ideas.length ? h("div", { class: "cards" }, ideas.map(i => card(i)))
+        : h("div", { class: "empty" }, q ? `No ideas match “${query.trim()}”.` : "No ideas in this topic yet. Extract some from an article on the Extract tab.")
+    ];
+  }
+  function greeting() {
+    const hr = new Date().getHours();
+    return hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  }
+
+  let draft = { title: "", text: "" }, preview = [], busy = false, ctl = null, statusMsg = "", statusErr = false;
+  async function extract() {
+    const text = draft.text.trim();
+    if (text.length < 200) { statusMsg = "Paste at least a paragraph or two (200+ characters)."; statusErr = true; render(); return; }
+    busy = true; statusErr = false; statusMsg = "Reading and pulling out the key ideas. This can take up to a minute."; preview = []; render();
+    ctl = new AbortController();
+    try {
+      const out = await runExtraction(buildPrompt(draft.title.trim(), text.slice(0, 20000)), ctl.signal);
+      const arr = Array.isArray(out) ? out : (Array.isArray(out?.ideas) ? out.ideas : []);
+      const stamp = Date.now();
+      preview = arr.filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 8).map((x, i) => ({
+        id: "m" + stamp + "-" + i,
+        title: x.title.trim().slice(0, 120),
+        body: x.body.trim().slice(0, 700),
+        topic: TOPICS.includes(x.topic) ? x.topic : "Learning",
+        source: "From · " + (draft.title.trim() || "Pasted text"),
+        mine: true, added: today()
+      }));
+      statusMsg = preview.length ? `${preview.length} ideas ready. Review them, then add them to your feed.` : "No ideas came back. Try a longer or clearer text.";
+      statusErr = !preview.length;
+      if (preview.length) buzz(15);
+    } catch (e) {
+      statusErr = e?.code !== "cancelled";
+      statusMsg = e?.code === "cancelled" ? "Stopped." : (ERR[e?.code] || ("Something went wrong reaching Claude. " + (e?.message ? "(" + e.message.slice(0, 140) + ")" : "Try again.")));
+    } finally { busy = false; ctl = null; render(); }
+  }
+
+  function viewCreate() {
+    const titleIn = h("input", { id: "srcTitle", value: draft.title, placeholder: "e.g. Article or book chapter name", maxlength: "120", oninput: (e) => draft.title = e.target.value });
+    const counter = h("span", { class: "hint" }, `${draft.text.length.toLocaleString()} characters · up to 20,000 are read`);
+    const textIn = h("textarea", { id: "srcText", placeholder: "Paste an article, transcript or your reading notes…", oninput: (e) => { draft.text = e.target.value; counter.textContent = `${draft.text.length.toLocaleString()} characters · up to 20,000 are read`; } });
+    textIn.value = draft.text;
+    const needsKey = !IN_CLAUDE && !S.apiKey;
+    return [
+      h("h1", { class: "view-title" }, "Extract ideas"),
+      h("p", { class: "lede" }, "Paste something you read. Claude pulls out the key ideas as short cards you can keep."),
+      needsKey ? h("div", { class: "notice" },
+        h("span", null, "To use AI extraction in the installed app, add your Anthropic API key. It stays on this device."),
+        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add API key"))) : null,
+      h("label", { class: "field", for: "srcTitle" }, "Source title", titleIn),
+      h("label", { class: "field", for: "srcText" }, "Text", textIn, counter),
+      h("div", { class: "row" },
+        h("button", { class: "btn", disabled: busy || needsKey, onclick: extract }, busy ? "Extracting…" : "Extract ideas"),
+        busy ? h("button", { class: "btn ghost", onclick: () => ctl?.abort() }, "Stop")
+             : h("button", { class: "btn ghost", onclick: () => { draft = { title: "Designing habits that stick", text: EXAMPLE_TEXT }; statusMsg = "Example loaded. Press Extract ideas."; statusErr = false; render(); } }, "Use example text")),
+      h("div", { class: "status" + (statusErr ? " err" : ""), role: "status" }, statusMsg),
+      preview.length ? [
+        h("div", { class: "cards" }, preview.map(p => card(p, { preview: true }))),
+        h("div", { class: "row", style: "margin-top:14px" },
+          h("button", { class: "btn", onclick: () => { S.mine = [...preview, ...S.mine]; save(); const n = preview.length; preview = []; statusMsg = ""; draft = { title: "", text: "" }; topicFilter = "Yours"; toast(`Added ${n} ideas to your feed`); location.hash = "#feed"; } }, icon("plus"), "Add all to feed"),
+          h("button", { class: "btn ghost", onclick: () => { preview = []; statusMsg = ""; render(); } }, "Discard"))
+      ] : null
+    ];
+  }
+
+  let openColl = null, renaming = false;
+  function viewStashes() {
+    if (openColl && S.stash[openColl]) {
+      const ideas = S.stash[openColl].map(ideaById).filter(Boolean);
+      const unread = ideas.filter(i => !S.read[i.id]);
+      let delArmed = false;
+      return [
+        h("button", { class: "back", onclick: () => { openColl = null; renaming = false; render(); } }, "← All stashes"),
+        renaming
+          ? h("form", { class: "row", style: "margin:6px 0 12px", onsubmit: (e) => {
+              e.preventDefault();
+              const nn = e.target.elements.rename.value.trim();
+              if (nn && nn !== openColl && !S.stash[nn]) { S.stash[nn] = S.stash[openColl]; delete S.stash[openColl]; openColl = nn; save(); }
+              renaming = false; render();
+            } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "rename", name: "rename", value: openColl, maxlength: "40" })), h("button", { class: "btn", type: "submit" }, "Save"))
+          : h("h1", { class: "view-title" }, openColl),
+        h("p", { class: "lede" }, `${ideas.length} idea${ideas.length === 1 ? "" : "s"}`),
+        h("div", { class: "row", style: "margin-bottom:16px" },
+          ideas.length ? h("button", { class: "btn", onclick: () => openReader(ideas, openColl) }, icon("play"), "Review all") : null,
+          unread.length && unread.length !== ideas.length ? h("button", { class: "btn ghost", onclick: () => openReader(unread, openColl) }, `Unread (${unread.length})`) : null,
+          renaming ? null : h("button", { class: "btn ghost", onclick: () => { renaming = true; render(); } }, "Rename"),
+          openColl === "Saved" ? null : h("button", { class: "btn danger", onclick: (e) => {
+            if (delArmed) { delete S.stash[openColl]; openColl = null; save(); toast("Stash deleted. Ideas are still in your feed."); render(); return; }
+            delArmed = true; e.currentTarget.textContent = "Tap again to delete";
+          } }, "Delete stash")),
+        ideas.length ? h("div", { class: "cards" }, ideas.map(i => card(i))) : h("div", { class: "empty" }, "Nothing here yet. Tap Stash on any idea to add it.")
+      ];
+    }
+    const names = Object.keys(S.stash);
+    return [
+      h("h1", { class: "view-title" }, "Your stashes"),
+      h("p", { class: "lede" }, "Collections of ideas you want to keep. Make a new one from the Stash button on any card."),
+      h("div", { class: "collections" }, names.map(n => h("button", { class: "coll", onclick: () => { openColl = n; render(); window.scrollTo(0, 0); } },
+        h("span", { class: "swatch", "aria-hidden": "true" }, n.slice(0, 1).toUpperCase()),
+        h("span", { class: "meta" }, h("b", null, n), h("span", null, `${S.stash[n].length} idea${S.stash[n].length === 1 ? "" : "s"}`)),
+        h("span", { "aria-hidden": "true", style: "color:var(--muted)" }, icon("right")))))
+    ];
+  }
+
+  function viewProgress() {
+    const totalRead = Object.keys(S.read).length;
+    const stashed = new Set(Object.values(S.stash).flat()).size;
+    // 12-week heatmap, columns are weeks (Sun..Sat), ending this week
+    const end = new Date(); const start = new Date(); start.setDate(end.getDate() - end.getDay() - 7 * 11);
+    const cells = [];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const k = ymd(d), n = S.days[k] || 0;
+      const lvl = n === 0 ? "" : n < Math.ceil(S.goal / 2) ? "l1" : n < S.goal ? "l2" : "l3";
+      cells.push(h("i", { class: lvl + (k === today() ? " now" : ""), title: `${k}: ${n} read` }));
+    }
+    const byTopic = TOPICS.map(t => ({ t, n: Object.keys(S.read).filter(id => ideaById(id)?.topic === t).length }));
+    const max = Math.max(1, ...byTopic.map(x => x.n));
+    const best = Math.max(0, ...Object.values(S.days));
+    return [
+      h("h1", { class: "view-title" }, "Progress"),
+      h("div", { class: "stats" },
+        h("div", { class: "stat" }, h("b", null, String(liveStreak())), h("span", null, "day streak")),
+        h("div", { class: "stat" }, h("b", null, String(totalRead)), h("span", null, "ideas read")),
+        h("div", { class: "stat" }, h("b", null, String(stashed)), h("span", null, "stashed"))),
+      h("h2", { class: "sub" }, "Last 12 weeks"),
+      h("div", { class: "heat" },
+        h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, cells),
+        h("div", { class: "heat-legend" }, "Less", h("span", { class: "heat-grid", style: "display:flex;gap:4px" }, h("i", { style: "width:12px;height:12px" }), h("i", { class: "l1", style: "width:12px;height:12px" }), h("i", { class: "l2", style: "width:12px;height:12px" }), h("i", { class: "l3", style: "width:12px;height:12px" })), `Goal (${S.goal})`, h("span", { style: "margin-left:auto" }, `Best day: ${best}`))),
+      h("h2", { class: "sub" }, "Read by topic"),
+      h("div", { class: "topic-bars" }, byTopic.map(x => h("div", { class: "tb" }, h("span", null, x.t), h("div", { class: "track" }, h("span", { style: `width:${x.n / max * 100}%` })), h("em", null, String(x.n)))))
+    ];
+  }
+
+  // ---------- install (PWA) ----------
+  let deferredInstall = null;
+  const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; render(); });
+  window.addEventListener("appinstalled", () => { deferredInstall = null; toast("Kernel installed"); render(); });
+
+  function installHelp() {
+    if (IN_CLAUDE || isStandalone()) return null;
+    if (deferredInstall) return h("button", { class: "btn", onclick: async () => { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; render(); } }, icon("download"), "Install Kernel");
+    if (isIOS()) return h("span", { class: "hint" }, "In Safari, tap the Share button, then “Add to Home Screen”.");
+    return h("span", { class: "hint" }, "In your browser menu, choose “Install app” or “Add to Home screen”.");
+  }
+  function installBanner() {
+    if (IN_CLAUDE || isStandalone() || S.installDismissed) return null;
+    if (!deferredInstall && !isIOS()) return null;
+    return h("div", { class: "notice", style: "margin-top:4px" },
+      h("strong", null, "Put Kernel on your home screen"),
+      installHelp(),
+      h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: () => { S.installDismissed = true; save(); render(); } }, "Not now")));
+  }
+
+  // ---------- settings ----------
+  function viewSettings() {
+    const seg = (opts, cur, set) => h("div", { class: "seg", role: "group" }, opts.map(([v, label]) => h("button", { "aria-pressed": String(cur === v), onclick: () => { set(v); save(); applyTheme(); render(); } }, label)));
+    let resetArmed = false;
+    const keyIn = h("input", { id: "apiKey", type: "password", placeholder: S.apiKey ? "Key saved. Paste a new one to replace it" : "sk-ant-…", autocomplete: "off", spellcheck: "false" });
+    const fileIn = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (!data || typeof data !== "object" || !data.stash || !data.read) throw new Error("bad");
+        const keepKey = S.apiKey;
+        S = Object.assign(defaults(), data, { apiKey: keepKey });
+        save(); applyTheme(); toast("Backup restored"); render();
+      } catch (err) { toast("That file isn't a Kernel backup."); }
+    } });
+    return [
+      h("h1", { class: "view-title" }, "Settings"),
+      h("section", { class: "group" },
+        h("h3", null, "Daily goal"),
+        seg([[3, "3 ideas"], [5, "5 ideas"], [10, "10 ideas"]], S.goal, v => S.goal = v)),
+      h("section", { class: "group" },
+        h("h3", null, "Your interests"),
+        h("span", { class: "hint" }, "Ideas from these topics come first in your feed."),
+        h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(S.interests.includes(t)), onclick: () => {
+          S.interests = S.interests.includes(t) ? S.interests.filter(x => x !== t) : [...S.interests, t]; save(); render();
+        } }, t, S.interests.includes(t) ? icon("check") : null)))),
+      h("section", { class: "group" },
+        h("h3", null, "Appearance"),
+        seg([["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], S.theme, v => S.theme = v)),
+      IN_CLAUDE ? null : h("section", { class: "group" },
+        h("h3", null, "AI extraction"),
+        h("span", { class: "hint" }, "Kernel uses your own Anthropic API key to call Claude. The key is stored only on this device and sent only to Anthropic. Each extraction costs a few cents. Get a key at console.anthropic.com."),
+        h("div", { class: "key-state", style: `color:${S.apiKey ? "var(--good)" : "var(--muted)"}` }, S.apiKey ? `Key saved (ends in ${S.apiKey.slice(-4)})` : "No key saved"),
+        h("form", { class: "row", onsubmit: (e) => {
+          e.preventDefault();
+          const v = keyIn.value.trim();
+          if (!/^sk-ant-/.test(v)) { toast("That doesn't look like an Anthropic key (it starts with sk-ant-)."); return; }
+          S.apiKey = v; save(); toast("API key saved"); render();
+        } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, keyIn), h("button", { class: "btn", type: "submit" }, "Save")),
+        S.apiKey ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.apiKey = ""; save(); toast("API key removed"); render(); } }, "Remove key")) : null),
+      IN_CLAUDE ? null : h("section", { class: "group" },
+        h("h3", null, "Install"),
+        isStandalone() ? h("span", { class: "hint" }, "Kernel is installed on this device.") : installHelp()),
+      h("section", { class: "group" },
+        h("h3", null, "Your data"),
+        h("span", { class: "hint" }, "Everything is kept on this device. Make a backup before you switch phones or clear your browser."),
+        h("div", { class: "row" },
+          IN_CLAUDE ? null : h("button", { class: "btn ghost", onclick: () => {
+            const { apiKey, ...rest } = S;
+            const blob = new Blob([JSON.stringify(rest, null, 2)], { type: "application/json" });
+            const a = h("a", { href: URL.createObjectURL(blob), download: `kernel-backup-${today()}.json` });
+            document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          } }, icon("download"), "Back up"),
+          IN_CLAUDE ? null : h("button", { class: "btn ghost", onclick: () => fileIn.click() }, "Restore"),
+          fileIn,
+          h("button", { class: "btn danger", onclick: (e) => {
+            if (resetArmed) { const k = S.apiKey; S = defaults(); S.apiKey = k; save(); applyTheme(); toast("Everything was reset"); render(); return; }
+            resetArmed = true; e.currentTarget.textContent = "Tap again to erase all progress";
+          } }, "Reset progress"))),
+      h("p", { class: "hint", style: "text-align:center;margin-top:20px" }, "Kernel · sample ideas are original summaries of well-known concepts.")
+    ];
+  }
+
+  // ---------- onboarding ----------
+  function showOnboarding() {
+    let step = 0; const picks = new Set(S.interests); let goal = S.goal;
+    const root = h("div", { class: "onboard", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to Kernel" });
+    const inner = h("div", { class: "onboard-inner" });
+    root.append(inner);
+    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; save(); root.remove(); document.body.style.overflow = ""; render(); };
+    function draw() {
+      const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, [0, 1, 2].map(i => h("i", { class: i <= step ? "on" : "" })));
+      if (step === 0) inner.replaceChildren(dots,
+        h("h1", null, "Big ideas, ", h("span", { class: "hl" }, "one minute"), " at a time."),
+        h("p", { class: "lede", style: "font-size:17px" }, "Kernel gives you short, useful ideas from books, articles and talks. Stash the ones you like, build a daily habit, and turn your own reading into cards with Claude."),
+        h("button", { class: "btn block", onclick: () => { step = 1; draw(); } }, "Get started"));
+      else if (step === 1) inner.replaceChildren(dots,
+        h("h1", null, "What do you want to get better at?"),
+        h("p", { class: "lede" }, "Pick a few. You'll see these first, and you can change them any time."),
+        h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(picks.has(t)), onclick: () => { picks.has(t) ? picks.delete(t) : picks.add(t); buzz(8); draw(); } }, t, picks.has(t) ? icon("check") : null))),
+        h("button", { class: "btn block", onclick: () => { step = 2; draw(); } }, picks.size ? `Continue with ${picks.size}` : "Skip for now"));
+      else inner.replaceChildren(dots,
+        h("h1", null, "How many ideas a day?"),
+        h("p", { class: "lede" }, "Small and steady beats big and rare. Each idea takes about 20 seconds."),
+        h("div", { class: "seg", role: "group" }, [[3, "3 · Easy"], [5, "5 · Steady"], [10, "10 · Keen"]].map(([v, l]) => h("button", { "aria-pressed": String(goal === v), onclick: () => { goal = v; draw(); } }, l))),
+        h("button", { class: "btn block", onclick: finish }, "Start reading"));
+    }
+    document.body.style.overflow = "hidden";
+    document.body.append(root);
+    draw();
+  }
+
+  // ---------- routing ----------
+  const VIEWS = { feed: viewFeed, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings };
+  const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : "feed"; };
+  function render() {
+    const v = current();
+    const s = liveStreak();
+    const pill = document.getElementById("streakPill");
+    pill.classList.toggle("live", S.lastDay === today());
+    document.getElementById("streakNum").textContent = String(s);
+    document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.getElementById("view").replaceChildren(...[VIEWS[v]()].flat(4).filter(Boolean));
+  }
+  function renderKeepFocus(id) {
+    const el = document.getElementById(id); const pos = el?.selectionStart;
+    render();
+    const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+  let lastView = current();
+  window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); } render(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+
+  applyTheme();
+  render();
+  if (!S.onboarded) showOnboarding();
+
+  if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+})();
