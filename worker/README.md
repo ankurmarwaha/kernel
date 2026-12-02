@@ -57,7 +57,21 @@ https://ankurmarwaha.github.io/kernel/#invite-sam-4k2p
 
 Opening the link saves the code in their app. They can also type it in **Settings → Beta invite**.
 
-## Read feedback and usage
+## Beta report (easiest)
+```powershell
+node beta-report.mjs
+```
+Shows, per friend: days active, app opens, ideas and chapters read, books opened and finished, stashes, shares, streak, whether they installed the app, and when they were last seen. It also shows Claude usage for the last 2 days and all feedback. It uses your Cloudflare login, so no password is needed. Use `node beta-report.mjs 14` for two weeks.
+
+To see names instead of friend1–friend5, create `names.local.txt` here (git ignores it):
+```
+friend1=Sam
+friend2=Priya
+```
+
+The app sends anonymous counts only: no titles, notes or anything typed. Friends are told about it, and they can turn it off in Settings.
+
+## Read feedback and usage with the admin password
 ```powershell
 $h = @{ Authorization = "Bearer YOUR_ADMIN_TOKEN" }
 Invoke-RestMethod https://kernel-beta.<your-subdomain>.workers.dev/admin/feedback -Headers $h | ConvertTo-Json -Depth 5

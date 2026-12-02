@@ -4,6 +4,8 @@
 // Routes
 //   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
 //   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }
+//   GET  /admin/stats      header Authorization: Bearer <ADMIN_TOKEN>  -> anonymous daily usage counts
 //   GET  /admin/feedback   header Authorization: Bearer <ADMIN_TOKEN>  -> list of feedback
 //   GET  /admin/usage      header Authorization: Bearer <ADMIN_TOKEN>  -> today's usage per invite
 //
@@ -144,6 +146,35 @@ async function handleFeedback(req, env) {
   return json(req, env, 200, { ok: true });
 }
 
+// Anonymous usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names.
+const STAT_KEYS = ["opens", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
+const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+async function handleStats(req, env) {
+  const invite = req.headers.get("X-Kernel-Invite") || "";
+  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  let body;
+  try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
+  const days = (Array.isArray(body?.days) ? body.days : []).filter(d => d && isDay(d.day)).slice(0, 14);
+  if (!days.length) return json(req, env, 200, { ok: true });
+  const meta = {
+    streak: Math.max(0, Math.min(10000, Number(body?.streak) || 0)),
+    goal: Math.max(0, Math.min(100, Number(body?.goal) || 0)),
+    installed: !!body?.installed
+  };
+  for (const d of days) {
+    const key = `s:${d.day}:${invite}`;
+    const prev = JSON.parse((await env.USAGE.get(key)) || "{}");
+    const counts = { ...(prev.counts || {}) };
+    for (const k of STAT_KEYS) {
+      const n = Number(d.counts?.[k]);
+      if (Number.isFinite(n) && n > 0) counts[k] = Math.min(100000, (counts[k] || 0) + Math.min(1000, Math.floor(n)));
+    }
+    await env.USAGE.put(key, JSON.stringify({ invite, day: d.day, counts, ...meta, lastSeen: new Date().toISOString() }), { expirationTtl: 60 * 60 * 24 * 120 });
+  }
+  return json(req, env, 200, { ok: true });
+}
+
 function isAdmin(req, env) {
   const auth = req.headers.get("Authorization") || "";
   return !!env.ADMIN_TOKEN && auth === `Bearer ${env.ADMIN_TOKEN}`;
@@ -167,6 +198,15 @@ export default {
 
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
+    if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    if (req.method === "GET" && url.pathname === "/admin/stats") {
+      if (!isAdmin(req, env)) return fail(req, env, 401, "unauthorized", "Admin token required.");
+      const keys = await listByPrefix(env, "s:");
+      const items = (await Promise.all(keys.map(k => env.USAGE.get(k)))).filter(Boolean).map(v => JSON.parse(v));
+      items.sort((a, b) => (b.day + b.invite).localeCompare(a.day + a.invite));
+      return json(req, env, 200, { count: items.length, items });
+    }
 
     if (req.method === "GET" && url.pathname === "/admin/feedback") {
       if (!isAdmin(req, env)) return fail(req, env, 401, "unauthorized", "Admin token required.");

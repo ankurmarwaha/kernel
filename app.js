@@ -68,7 +68,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     onboarded: false, interests: [], goal: 5, theme: "system",
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
-    categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false
+    categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
+    statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0
   });
   let S = defaults();
   try {
@@ -142,11 +143,12 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   function markRead(id, opts = {}) {
     if (S.read[id]) { if (!opts.onlyAdd) { delete S.read[id]; save(); } return; }
     S.read[id] = today();
+    track(id.includes("-ch") ? "chapterReads" : "ideasRead");
     const t = today();
     if (S.lastDay !== t) { S.streak = (S.lastDay === dayKey(-1)) ? S.streak + 1 : 1; S.lastDay = t; }
     S.days[t] = (S.days[t] || 0) + 1;
     save();
-    if (S.days[t] === S.goal) { toast("Daily goal reached. See you tomorrow."); buzz([20, 40, 20]); }
+    if (S.days[t] === S.goal) { track("goalMet"); toast("Daily goal reached. See you tomorrow."); buzz([20, 40, 20]); }
   }
 
   function applyTheme() {
@@ -256,7 +258,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         return h("label", { class: "check-row", for: cid },
           h("input", { type: "checkbox", id: cid, checked: S.stash[name].includes(id), onchange: (e) => {
             const arr = S.stash[name];
-            if (e.target.checked) { if (!arr.includes(id)) arr.unshift(id); buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
+            if (e.target.checked) { if (!arr.includes(id)) { arr.unshift(id); track("stashes"); } buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
             save();
           } }), name, h("span", { class: "hint", style: "margin-left:auto" }, String(S.stash[name].length)));
       }));
@@ -268,7 +270,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       const name = input.value.trim();
       if (!name) return;
       if (!S.stash[name]) S.stash[name] = [];
-      if (!S.stash[name].includes(id)) S.stash[name].unshift(id);
+      if (!S.stash[name].includes(id)) { S.stash[name].unshift(id); track("stashes"); }
       input.value = ""; save(); draw(); buzz(10);
     } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, input), h("button", { class: "btn ghost", type: "submit" }, "Add"));
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
@@ -280,6 +282,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
   // ---------- focus reader (one card at a time, swipe) ----------
   function openReader(ideas, startTitle) {
+    if (ideas.length) track("readerSessions");
     if (!ideas.length) { toast("Nothing unread here. Try another topic."); return; }
     let idx = 0;
     const deck = ideas;
@@ -1010,7 +1013,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("div", { class: "book-actions" },
         h("button", { class: "btn", onclick: () => openReader(ideas, b.title) }, icon("play"), "Read as cards"),
         h("button", { class: "btn ghost" + (done ? " done-btn" : ""), "aria-pressed": String(done), onclick: () => {
-          if (done) delete S.booksDone[b.id]; else { S.booksDone[b.id] = today(); toast("Marked as finished"); buzz([15, 30, 15]); }
+          if (done) delete S.booksDone[b.id]; else { S.booksDone[b.id] = today(); track("booksFinished"); toast("Marked as finished"); buzz([15, 30, 15]); }
           save(); render();
         } }, icon("check"), done ? "Finished" : "Mark finished"),
         h("button", { class: "icon-btn only", style: "height:46px;width:46px", "aria-label": "Share book summary", onclick: shareBook }, icon("share"))),
@@ -1115,6 +1118,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
 
   async function openShareSheet(idea) {
+    track("shares");
     const close = () => { scrim.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", esc); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     let url = null, file = null;
@@ -1191,6 +1195,69 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("button", { class: "btn ghost block", onclick: close }, "Cancel")));
     document.body.append(scrim); document.addEventListener("keydown", esc);
     setTimeout(() => text.focus(), 50);
+  }
+
+  // ---------- anonymous beta usage stats ----------
+  // Counts only (no titles, text or names), tagged with the invite code, sent to the beta server.
+  // Kept on the phone until sent; switched off in Settings or when there's no invite code.
+  const statsActive = () => !IN_CLAUDE && !!BETA_SERVER && !!S.inviteCode && S.statsOn !== false;
+  function track(key, n = 1) {
+    if (IN_CLAUDE || S.statsOn === false) return;
+    const d = today();
+    const day = (S.statsPending[d] ||= {});
+    day[key] = (day[key] || 0) + n;
+    const keys = Object.keys(S.statsPending).sort();
+    while (keys.length > 14) delete S.statsPending[keys.shift()]; // keep at most two weeks unsent
+    save();
+  }
+  function trackOpen() {
+    const now = Date.now();
+    if (now - (S.lastOpenAt || 0) < 15 * 60 * 1000) return; // a return within 15 minutes is the same visit
+    S.lastOpenAt = now; track("opens");
+  }
+  function trackBookView(route) {
+    if (!route || !route.startsWith("book-")) return;
+    track(route.startsWith("book-lib-") ? "libBookViews" : "ownBookViews");
+  }
+  let flushing = false;
+  async function flushStats(onHide) {
+    if (!statsActive() || flushing) return;
+    const days = Object.entries(S.statsPending || {}).filter(([, c]) => Object.keys(c).length);
+    if (!days.length) { S.statsPending = {}; return; }
+    if (!onHide && Date.now() - (S.statsLastSent || 0) < 5 * 60 * 1000) return;
+    flushing = true;
+    const sent = JSON.parse(JSON.stringify(S.statsPending));
+    try {
+      const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/stats", {
+        method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode },
+        body: JSON.stringify({ days: days.slice(-14).map(([day, counts]) => ({ day, counts })), streak: liveStreak(), goal: S.goal, installed: isStandalone() })
+      });
+      if (r.ok) {
+        // Remove what was sent, keep anything counted while the request was in flight.
+        for (const [d, c] of Object.entries(sent)) {
+          const cur = S.statsPending[d]; if (!cur) continue;
+          for (const k of Object.keys(c)) { cur[k] = (cur[k] || 0) - c[k]; if (cur[k] <= 0) delete cur[k]; }
+          if (!Object.keys(cur).length) delete S.statsPending[d];
+        }
+        S.statsLastSent = Date.now(); save();
+      }
+    } catch (e) { /* offline: try again next time */ }
+    finally { flushing = false; }
+  }
+  function showStatsNotice() {
+    if (S.statsNoticeSeen || !statsActive()) return false;
+    S.statsNoticeSeen = true; save();
+    const close = () => scrim.remove();
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "About usage stats" },
+        h("span", { class: "beta-pill", style: "justify-self:start" }, "Beta"),
+        h("h4", null, "Helping improve Kernel"),
+        h("p", { class: "hint", style: "margin:0;font-size:14px" }, "During the beta, Kernel sends simple counts to the person who invited you: how often you open the app, how many ideas and chapters you read, and how many books you open or finish. It never sends titles, your notes or anything you type. You can turn this off any time in Settings."),
+        h("button", { class: "btn block", onclick: close }, "Sounds good"),
+        h("button", { class: "btn ghost block", onclick: () => { S.statsOn = false; S.statsPending = {}; save(); close(); toast("Usage stats are off"); } }, "Turn off")));
+    document.body.append(scrim);
+    return true;
   }
 
   // ---------- invite links: …/kernel/#invite-CODE ----------
@@ -1292,7 +1359,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           if (!/^[A-Za-z0-9-]{4,40}$/.test(v)) { toast("Invite codes use letters, numbers and dashes."); return; }
           S.inviteCode = v; save(); toast("Invite code saved"); render();
         } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "invite", name: "invite", placeholder: "Your invite code", autocomplete: "off", spellcheck: "false" })), h("button", { class: "btn", type: "submit" }, "Save")),
-        S.inviteCode ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.inviteCode = ""; save(); render(); } }, "Remove code")) : null),
+        S.inviteCode ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.inviteCode = ""; save(); render(); } }, "Remove code")) : null,
+        h("label", { class: "check-row", for: "statsOn", style: "border:0;padding:4px 0" },
+          h("input", { type: "checkbox", id: "statsOn", checked: S.statsOn !== false, onchange: (e) => {
+            S.statsOn = e.target.checked; if (!S.statsOn) S.statsPending = {}; save(); toast(S.statsOn ? "Usage stats are on" : "Usage stats are off");
+          } }),
+          h("span", null, "Share anonymous usage stats", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read. Never titles or anything you type.")))),
       IN_CLAUDE ? null : h("section", { class: "group" },
         h("h3", null, "Your own API key (optional)"),
         h("span", { class: "hint" }, "Kernel uses your own Anthropic API key to call Claude. The key is stored only on this device and sent only to Anthropic. Each extraction costs a few cents. Get a key at console.anthropic.com."),
@@ -1380,15 +1452,15 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
   }
   let lastView = current();
-  window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+  window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); } else flushStats(true); });
 
   applyTheme();
   render();
   loadLibrary();
   function showWelcome() {
-    if (S.welcomeSeen) return;
-    S.welcomeSeen = true; save();
+    if (S.welcomeSeen) return showStatsNotice();
+    S.welcomeSeen = true; if (statsActive()) S.statsNoticeSeen = true; save();
     const close = () => scrim.remove();
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
       h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to the beta" },
@@ -1399,6 +1471,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("li", null, "Tap Read on the feed to swipe through today's ideas."),
           h("li", null, "Tap the Beta button at the top any time to tell us what you think.")),
         h("p", { class: "hint", style: "margin:0" }, "Everything, including paid-to-be features like chapter deep dives, is unlocked during the beta."),
+        statsActive() ? h("p", { class: "hint", style: "margin:0" }, "To help improve Kernel, the app sends simple anonymous counts (like app opens and ideas read, never titles or anything you type). You can turn this off in Settings.") : null,
         h("a", { class: "btn block", href: "#books", onclick: close }, "Explore the library"),
         h("button", { class: "btn ghost block", onclick: close }, "Maybe later")));
     document.body.append(scrim);
@@ -1407,6 +1480,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   takeInviteFromHash();
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
   if (!S.onboarded) showOnboarding(); else showWelcome();
+  trackOpen(); trackBookView(current());
+  setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
