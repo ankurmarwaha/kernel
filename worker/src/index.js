@@ -19,6 +19,7 @@
 // KV binding: USAGE
 
 import Anthropic from "@anthropic-ai/sdk";
+import { generateBrief, serveBrief } from "./brief.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -147,7 +148,7 @@ async function handleFeedback(req, env) {
 }
 
 // Anonymous usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names.
-const STAT_KEYS = ["opens", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
+const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
 const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function handleStats(req, env) {
@@ -192,13 +193,19 @@ async function listByPrefix(env, prefix) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, env) });
 
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    // Public: the cached daily brief (no invite needed; nothing is generated per request).
+    if (req.method === "GET" && url.pathname === "/v1/brief") {
+      const brief = await serveBrief(env, ctx);
+      return brief ? json(req, env, 200, brief) : json(req, env, 200, { status: "preparing", stories: [] });
+    }
 
     if (req.method === "GET" && url.pathname === "/admin/stats") {
       if (!isAdmin(req, env)) return fail(req, env, 401, "unauthorized", "Admin token required.");
@@ -226,5 +233,10 @@ export default {
 
     if (url.pathname === "/" || url.pathname === "/health") return json(req, env, 200, { ok: true, service: "kernel-beta" });
     return fail(req, env, 404, "not_found", "Not found.");
+  },
+
+  // Daily schedule (see [triggers] in wrangler.toml): write a fresh brief.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(generateBrief(env).catch(e => console.error("scheduled brief failed", String(e?.message || e))));
   }
 };

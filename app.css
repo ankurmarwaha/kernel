@@ -262,6 +262,36 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 .focus-done .big { font-size: 56px; font-weight: 800; letter-spacing: -.03em; }
 .swipe-hint { font-family: var(--f-mono); font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; grid-column: 1 / -1; }
 
+/* reel reader: one 30-second read per screen, swipe up for the next */
+.focus.reel-mode { grid-template-rows: auto minmax(0, 1fr); padding-bottom: 0; }
+.reel-top { display: flex; align-items: center; gap: 12px; max-width: 560px; width: 100%; margin: 0 auto; padding-bottom: 8px; }
+.reel-title { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reel-count { font-family: var(--f-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.reel { overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; height: 100%; outline: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.reel::-webkit-scrollbar { display: none; }
+.reel-item { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; padding: 6px 0 calc(16px + env(safe-area-inset-bottom, 0px)); }
+.reel-card { max-height: 100%; overflow-y: auto; gap: 12px; }
+.reel-card.news { border-top: 4px solid var(--accent); }
+.reel-card .why { font-family: var(--f-display); font-size: 15px; line-height: 1.5; margin: 0; color: var(--ink); background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+.reel-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.reel-actions .icon-btn { height: 44px; border-radius: 12px; }
+.read-full { flex: 1 1 auto; gap: 8px; padding: 10px 14px; }
+.read-full .hint { font-family: var(--f-mono); font-size: 11px; font-weight: 400; }
+.tag-news { background: var(--ink); color: var(--bg); padding: 1px 6px; border-radius: 4px; letter-spacing: .04em; }
+.idea-chip { display: grid; gap: 3px; text-align: left; border: 1.5px solid var(--mark); background: color-mix(in srgb, var(--mark) 18%, var(--surface)); border-radius: 12px; padding: 10px 12px; }
+.idea-chip b { font-size: 15px; line-height: 1.3; }
+.idea-chip-label { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.reel-hint { display: flex; align-items: center; justify-content: center; gap: 6px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); animation: nudge 1.6s ease-in-out infinite; }
+.reel-hint svg { transform: rotate(-90deg); }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* today's brief card on the feed */
+.brief { display: grid; gap: 10px; background: var(--surface); border-radius: 16px; padding: 14px; margin-bottom: 16px; box-shadow: var(--shadow); border-top: 4px solid var(--accent); }
+.brief-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brief-list li { display: grid; gap: 2px; font-weight: 600; font-size: 15px; line-height: 1.3; }
+.brief-list li.read { opacity: .55; }
+.brief-sec { font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
 /* onboarding */
 .onboard { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto;
   padding: calc(28px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }

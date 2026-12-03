@@ -69,7 +69,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
-    statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0
+    statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false
   });
   let S = defaults();
   try {
@@ -129,7 +129,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   }
   const allBooks = () => [...S.books, ...LIB];
   const allIdeas = () => [...S.mine, ...allBooks().flatMap(bookIdeas), ...SAMPLE];
-  const ideaById = (id) => allIdeas().find(i => i.id === id);
+  const ideaById = (id) => id.startsWith("news-") ? (S.newsKept?.[id] || briefStories().find(n => n.id === id)) : allIdeas().find(i => i.id === id);
   const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
@@ -143,7 +143,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   function markRead(id, opts = {}) {
     if (S.read[id]) { if (!opts.onlyAdd) { delete S.read[id]; save(); } return; }
     S.read[id] = today();
-    track(id.includes("-ch") ? "chapterReads" : "ideasRead");
+    track(id.startsWith("news-") ? "newsRead" : /-ch\d+$/.test(id) ? "chapterReads" : "ideasRead");
     const t = today();
     if (S.lastDay !== t) { S.streak = (S.lastDay === dayKey(-1)) ? S.streak + 1 : 1; S.lastDay = t; }
     S.days[t] = (S.days[t] || 0) + 1;
@@ -231,7 +231,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
-      idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
+      idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") }, `${idea.source} · Read full article ↗`)
+      : idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
       : idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
       opts.preview ? null : h("div", { class: "card-foot" },
         h("span", { style: "flex:1" }),
@@ -247,6 +248,13 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     );
   }
 
+  // Stashed news must outlive the daily brief, so keep a copy of the story.
+  function keepNews(id) {
+    if (!id.startsWith("news-") || S.newsKept[id]) return;
+    const n = briefStories().find(x => x.id === id);
+    if (n) S.newsKept[id] = n;
+  }
+
   // ---------- stash sheet ----------
   function openStashSheet(id, onClose) {
     const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); onClose ? onClose() : render(); };
@@ -258,7 +266,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         return h("label", { class: "check-row", for: cid },
           h("input", { type: "checkbox", id: cid, checked: S.stash[name].includes(id), onchange: (e) => {
             const arr = S.stash[name];
-            if (e.target.checked) { if (!arr.includes(id)) { arr.unshift(id); track("stashes"); } buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
+            if (e.target.checked) { if (!arr.includes(id)) { arr.unshift(id); keepNews(id); track("stashes"); } buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
             save();
           } }), name, h("span", { class: "hint", style: "margin-left:auto" }, String(S.stash[name].length)));
       }));
@@ -270,7 +278,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       const name = input.value.trim();
       if (!name) return;
       if (!S.stash[name]) S.stash[name] = [];
-      if (!S.stash[name].includes(id)) { S.stash[name].unshift(id); track("stashes"); }
+      if (!S.stash[name].includes(id)) { S.stash[name].unshift(id); keepNews(id); track("stashes"); }
       input.value = ""; save(); draw(); buzz(10);
     } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, input), h("button", { class: "btn ghost", type: "submit" }, "Add"));
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
@@ -280,85 +288,171 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     document.addEventListener("keydown", esc);
   }
 
-  // ---------- focus reader (one card at a time, swipe) ----------
-  function openReader(ideas, startTitle) {
-    if (ideas.length) track("readerSessions");
-    if (!ideas.length) { toast("Nothing unread here. Try another topic."); return; }
-    let idx = 0;
-    const deck = ideas;
-    const root = h("div", { class: "focus", role: "dialog", "aria-modal": "true", "aria-label": startTitle || "Reading" });
-    const close = () => { root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); };
-    const progress = h("div", { class: "focus-progress", "aria-hidden": "true" });
-    const counter = h("span", { class: "hint", style: "font-family:var(--f-mono)" });
-    const stage = h("div", { class: "focus-stage" });
-    const actions = h("div", { class: "focus-actions" });
-    root.append(
-      h("div", { class: "focus-top" }, h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")), progress, counter),
-      stage, actions);
-
-    function go(delta) {
-      if (delta > 0 && idx < deck.length) markRead(deck[idx].id, { onlyAdd: true });
-      idx = Math.max(0, Math.min(deck.length, idx + delta));
-      draw(delta);
-    }
-    function draw(dir = 0) {
-      progress.replaceChildren(...deck.map((_, i) => h("i", { class: i < idx ? "done" : "" })));
-      counter.textContent = idx < deck.length ? `${idx + 1}/${deck.length}` : "";
-      if (idx >= deck.length) {
-        stage.replaceChildren(h("div", { class: "focus-done" },
-          h("div", { class: "big" }, readToday() >= S.goal ? "Goal met" : "Nice"),
-          h("p", { class: "lede", style: "margin:0;text-align:center" }, `You read ${deck.length} idea${deck.length === 1 ? "" : "s"}. ${readToday()} of ${S.goal} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`),
-          h("button", { class: "btn", onclick: close }, "Back to feed"),
-          h("button", { class: "btn ghost", onclick: () => openFeedback("reader-done") }, "Tell us how it went")));
-        actions.replaceChildren();
-        return;
+  // ---------- daily news brief (cached on the beta server, written once a day) ----------
+  const BRIEF_MAX_AGE_H = 36;
+  const briefStories = () => {
+    const b = S.brief;
+    if (!b?.stories?.length || Date.now() - Date.parse(b.generatedAt) > BRIEF_MAX_AGE_H * 36e5) return [];
+    return b.stories.map(s => ({
+      id: `news-${b.id}-${s.id}`, kind: "news", topic: s.section, title: s.headline, body: s.summary,
+      why: s.why, source: s.source, url: /^https:\/\//.test(s.url) ? s.url : "", publishedAt: s.publishedAt,
+      ideaId: s.ideaId, ideaReason: s.ideaReason
+    }));
+  };
+  async function loadBrief() {
+    if (IN_CLAUDE || !BETA_SERVER) return;
+    try {
+      const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/brief", { cache: "no-cache" });
+      if (!r.ok) return;
+      const data = await r.json();
+      if (Array.isArray(data?.stories) && data.stories.length && data.generatedAt && data.generatedAt !== S.brief?.generatedAt) {
+        S.brief = { id: String(data.id || data.generatedAt), generatedAt: data.generatedAt, stories: data.stories.slice(0, 8) };
+        save(); render();
       }
-      const idea = deck[idx];
-      const stashed = isStashed(idea.id);
-      const c = h("article", { class: "focus-card", tabindex: "-1" },
-        h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null),
-        h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
-        h("p", null, idea.body),
-        h("div", { class: "source", style: "white-space:normal" }, idea.source || ""));
-      if (dir) { c.style.transform = `translateX(${dir > 0 ? 40 : -40}px)`; c.style.opacity = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transform = ""; c.style.opacity = ""; })); }
-      attachSwipe(c);
-      stage.replaceChildren(c);
-      actions.replaceChildren(
-        h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id, () => draw()) }, icon("stash"), stashed ? "Stashed" : "Stash"),
-        h("button", { class: "icon-btn only", style: "width:48px", "aria-label": "Share idea", onclick: () => openShareSheet(idea) }, icon("share")),
-        h("button", { class: "btn", onclick: () => { buzz(10); go(1); } }, idx === deck.length - 1 ? "Finish" : "Got it, next", icon("right")),
-        h("div", { class: "swipe-hint" }, "Swipe left for next, right to go back"));
+    } catch (e) { /* offline: keep the cached brief */ }
+  }
+  function ago(iso) {
+    const t = Date.parse(iso); if (!Number.isFinite(t)) return "";
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 60 ? `${Math.max(1, m)} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+  }
+  const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+
+  // The "read next" pool for endless reading: unread news first, then unread ideas in today's order.
+  const unreadPool = (exclude) => [
+    ...briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id)),
+    ...orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id))
+  ];
+
+  // ---------- reader: full-screen, swipe up for the next 30-second read ----------
+  // opts.endless: keep adding unread news and ideas as you go, like a feed of short videos, but reading.
+  function openReader(items, title, opts = {}) {
+    const deck = items.slice();
+    if (!deck.length) { toast("Nothing unread here. Try another topic."); return; }
+    track("readerSessions");
+    const endless = !!opts.endless;
+    const inDeck = new Set(deck.map(x => x.id));
+    let active = 0, activeSince = Date.now(), ended = false, readThisSession = 0;
+
+    const root = h("div", { class: "focus reel-mode", role: "dialog", "aria-modal": "true", "aria-label": title || "Reading" });
+    const counter = h("span", { class: "reel-count" });
+    const reel = h("div", { class: "reel", tabindex: "0" });
+    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); };
+    root.append(h("div", { class: "reel-top" },
+      h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")),
+      h("span", { class: "reel-title" }, title || "Reading"), counter), reel);
+
+    const updateCounter = () => {
+      const done = Math.min(readToday(), S.goal);
+      counter.textContent = readToday() >= S.goal ? `${readToday()} read today · goal met` : `${done}/${S.goal} today`;
+    };
+
+    function ideaChip(item) {
+      const idea = item.ideaId && ideaById(item.ideaId);
+      if (!idea) return null;
+      return h("button", { class: "idea-chip", onclick: () => insertNext(idea, item) },
+        h("span", { class: "idea-chip-label" }, "Idea behind the news"),
+        h("b", null, idea.title),
+        item.ideaReason ? h("span", { class: "hint" }, item.ideaReason) : null);
     }
-    function attachSwipe(el) {
-      let x0 = null, y0 = null, dx = 0, id = null, horiz = null;
-      el.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button !== 0) return; x0 = e.clientX; y0 = e.clientY; dx = 0; horiz = null; id = e.pointerId; });
-      el.addEventListener("pointermove", (e) => {
-        if (x0 == null || e.pointerId !== id) return;
-        const mx = e.clientX - x0, my = e.clientY - y0;
-        if (horiz == null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { horiz = Math.abs(mx) > Math.abs(my); if (horiz) { el.setPointerCapture(id); el.classList.add("dragging"); } }
-        if (!horiz) return;
-        dx = mx; el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
-      });
-      const end = () => {
-        if (x0 == null) return;
-        el.classList.remove("dragging");
-        if (horiz && dx < -80) { buzz(10); go(1); }
-        else if (horiz && dx > 80 && idx > 0) { go(-1); }
-        else el.style.transform = "";
-        x0 = null; horiz = null;
-      };
-      el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+
+    function slide(item, i) {
+      const stashed = isStashed(item.id);
+      const isNews = item.kind === "news";
+      const stashBtn = h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this", onclick: () => openStashSheet(item.id, () => {
+        const on = isStashed(item.id); stashBtn.classList.toggle("on", on); stashBtn.lastChild.textContent = on ? "Stashed" : "Stash";
+      }) }, icon("stash"), h("span", null, stashed ? "Stashed" : "Stash"));
+      const card = h("article", { class: "focus-card reel-card" + (isNews ? " news" : "") },
+        h("div", { class: "eyebrow" },
+          isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic,
+          h("span", { "aria-hidden": "true" }, "·"), readSecs(item) + " sec",
+          item.mine ? h("span", { class: "tag-new" }, "Yours") : null, item.book ? h("span", { class: "tag-new" }, "Book") : null),
+        h("h3", null, stashed ? h("span", { class: "hl" }, item.title) : item.title),
+        h("p", null, item.body),
+        isNews && item.why ? h("p", { class: "why" }, h("b", null, "Why it matters: "), item.why) : null,
+        isNews ? ideaChip(item) : null,
+        h("div", { class: "source", style: "white-space:normal" },
+          isNews ? `${item.source}${item.publishedAt ? " · " + ago(item.publishedAt) : ""} · Summary by AI` : (item.source || "")),
+        h("div", { class: "reel-actions" },
+          isNews && item.url ? h("a", { class: "btn read-full", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") },
+            "Read full article", h("span", { class: "hint", style: "color:inherit;opacity:.8" }, hostOf(item.url)), icon("right")) : null,
+          stashBtn,
+          isNews ? null : h("button", { class: "icon-btn only", "aria-label": "Share", onclick: () => openShareSheet(item) }, icon("share"))),
+        i === 0 && !S.reelHintSeen ? h("div", { class: "reel-hint", "aria-hidden": "true" }, icon("right"), "Swipe up for the next read") : null);
+      return h("section", { class: "reel-item", "data-i": String(i) }, card);
     }
+
+    function endSlide() {
+      return h("section", { class: "reel-item", "data-end": "1" }, h("div", { class: "focus-done" },
+        h("div", { class: "big" }, readToday() >= S.goal ? "Goal met" : "All caught up"),
+        h("p", { class: "lede", style: "margin:0;text-align:center" },
+          `You read ${readThisSession} in this session. ${readToday()} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`),
+        h("button", { class: "btn", onclick: close }, "Back to feed"),
+        h("button", { class: "btn ghost", onclick: () => openFeedback("reader-done") }, "Tell us how it went")));
+    }
+
+    function insertNext(item, from) {
+      // Show the related idea right after the current card, then scroll to it.
+      if (inDeck.has(item.id)) { const at = deck.findIndex(x => x.id === item.id); if (at > active) { scrollToIndex(at); return; } }
+      deck.splice(active + 1, 0, item); inDeck.add(item.id);
+      const nodes = [...reel.children];
+      const el = slide(item, active + 1);
+      nodes[active].after(el);
+      [...reel.querySelectorAll(".reel-item[data-i]")].forEach((n, k) => n.dataset.i = String(k));
+      obs.observe(el);
+      track("ideaFromNews");
+      scrollToIndex(active + 1);
+    }
+
+    function topUp() {
+      if (!endless || ended) return;
+      if (deck.length - active > 4) return;
+      const more = unreadPool(inDeck).slice(0, 8);
+      if (!more.length) { ended = true; reel.append(endSlide()); return; }
+      for (const m of more) { inDeck.add(m.id); deck.push(m); const el = slide(m, deck.length - 1); reel.append(el); obs.observe(el); }
+    }
+
+    function markActiveIfDwelled() {
+      const item = deck[active];
+      if (item && Date.now() - activeSince > 2000 && !S.read[item.id]) { markRead(item.id, { onlyAdd: true }); readThisSession++; }
+    }
+    function setActive(i) {
+      if (i === active) return;
+      if (i > active) markActiveIfDwelled();
+      active = i; activeSince = Date.now();
+      if (i > 0 && !S.reelHintSeen) { S.reelHintSeen = true; save(); reel.querySelector(".reel-hint")?.remove(); }
+      updateCounter(); topUp();
+    }
+    const obs = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+        if (e.target.dataset.end) { markActiveIfDwelled(); active = deck.length; updateCounter(); continue; }
+        setActive(Number(e.target.dataset.i));
+      }
+    }, { root: reel, threshold: [0.6] });
+
+    const scrollToIndex = (i) => { const el = reel.querySelector(`.reel-item[data-i="${i}"]`); el?.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const onKey = (e) => {
       if (document.querySelector(".scrim")) return;
-      if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
-      else if (e.key === "ArrowLeft") go(-1);
+      if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); reel.scrollBy({ top: reel.clientHeight, behavior: "smooth" }); }
+      else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft") { e.preventDefault(); reel.scrollBy({ top: -reel.clientHeight, behavior: "smooth" }); }
       else if (e.key === "Escape") close();
     };
+
+    deck.forEach((item, i) => reel.append(slide(item, i)));
+    if (!endless) reel.append(endSlide());
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     document.body.append(root);
-    draw();
+    [...reel.children].forEach(el => obs.observe(el));
+    updateCounter(); topUp();
+    setTimeout(() => reel.focus({ preventScroll: true }), 50);
+  }
+
+  // Endless reading from the feed: today's unread news first, then unread ideas.
+  function startReading(filter) {
+    const pool = unreadPool(new Set()).filter(x => !filter || filter(x));
+    if (!pool.length) { toast("You're all caught up. New ideas and news arrive tomorrow."); return; }
+    openReader(pool.slice(0, 10), "Keep reading", { endless: !filter });
   }
 
   // ---------- AI extraction ----------
@@ -499,8 +593,10 @@ ${text}
           h("strong", null, "Daily goal"),
           h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Ideas read today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
           h("small", null, `${done} / ${S.goal}`)),
-        h("button", { class: "btn block", disabled: !unread.length, onclick: () => openReader(unread.slice(0, Math.max(S.goal - done, 3)), "Reading") },
-          icon("play"), unread.length ? (done >= S.goal ? "Keep reading" : `Read ${Math.min(unread.length, Math.max(S.goal - done, 3))} ideas`) : "All caught up")),
+        h("button", { class: "btn block", disabled: !unread.length && !briefStories().some(n => !S.read[n.id]), onclick: () => startReading() },
+          icon("play"), done >= S.goal ? "Keep reading" : "Start reading"),
+        h("span", { class: "hint", style: "text-align:center" }, "Swipe up for the next 30-second read. Today's news comes first.")),
+      briefCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
         chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; render(); } }, t))),
@@ -508,6 +604,19 @@ ${text}
         : h("div", { class: "empty" }, q ? `No ideas match “${query.trim()}”.` : "No ideas in this topic yet. Extract some from an article on the Extract tab.")
     ];
   }
+  function briefCard() {
+    const news = briefStories();
+    if (!news.length) return null;
+    const unreadNews = news.filter(n => !S.read[n.id]);
+    const updated = new Date(S.brief.generatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return h("section", { class: "brief", "aria-label": "Today's brief" },
+      h("div", { class: "eyebrow" }, h("span", { class: "tag-news" }, "Today's brief"), `${news.length} stories`, h("span", { "aria-hidden": "true" }, "·"), `updated ${updated}`),
+      h("ol", { class: "brief-list" }, news.slice(0, 4).map(n => h("li", { class: S.read[n.id] ? "read" : "" },
+        h("span", { class: "brief-sec" }, n.topic), h("span", null, n.title)))),
+      h("button", { class: "btn ghost block", disabled: !unreadNews.length, onclick: () => openReader(unreadNews.length ? unreadNews : news, "Today's brief", { endless: true }) },
+        unreadNews.length ? `Read the brief · ${unreadNews.length} unread` : "You're up to date"));
+  }
+
   function greeting() {
     const hr = new Date().getHours();
     return hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
@@ -1453,7 +1562,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); } else flushStats(true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); } else flushStats(true); });
 
   applyTheme();
   render();
@@ -1480,7 +1589,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   takeInviteFromHash();
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
   if (!S.onboarded) showOnboarding(); else showWelcome();
-  trackOpen(); trackBookView(current());
+  trackOpen(); trackBookView(current()); loadBrief();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {

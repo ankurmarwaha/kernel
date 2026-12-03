@@ -21,3 +21,8 @@ ALLOWED_ORIGINS = "https://ankurmarwaha.github.io,http://localhost:8765"
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put ADMIN_TOKEN
 #   npx wrangler secret put INVITE_CODES   (comma-separated; kept secret because this repo is public)
+
+# Write the daily news brief at 19:00 UTC (6 am in Sydney during daylight saving, 5 am otherwise).
+[triggers]
+crons = ["0 19 * * *"]
+
