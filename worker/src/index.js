@@ -20,6 +20,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateBrief, serveBrief } from "./brief.js";
+import { installPage, profileResponse } from "./install.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -200,6 +201,14 @@ export default {
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    // iPhone installer (per invite code): a page with steps, and the profile it downloads.
+    const inst = url.pathname.match(/^\/install\/([A-Za-z0-9-]{4,40})(\.mobileconfig)?$/);
+    if (req.method === "GET" && inst) {
+      const ok = validInvite(env, inst[1]);
+      if (inst[2]) return ok ? profileResponse(inst[1]) : new Response("Unknown invite code", { status: 404 });
+      return installPage(inst[1], ok);
+    }
 
     // Public: the cached daily brief (no invite needed; nothing is generated per request).
     if (req.method === "GET" && url.pathname === "/v1/brief") {

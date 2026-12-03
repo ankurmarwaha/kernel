@@ -26,3 +26,10 @@ ALLOWED_ORIGINS = "https://ankurmarwaha.github.io,http://localhost:8765"
 [triggers]
 crons = ["0 19 * * *"]
 
+
+# Lets the iPhone installer embed the app icon.
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = true
+

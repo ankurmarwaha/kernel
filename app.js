@@ -1388,6 +1388,9 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   function installHelp() {
     if (IN_CLAUDE || isStandalone()) return null;
     if (deferredInstall) return h("button", { class: "btn", onclick: async () => { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; render(); } }, icon("download"), "Install Kernel");
+    if (isIOS() && BETA_SERVER && S.inviteCode) return h("div", { style: "display:grid;gap:8px" },
+      h("a", { class: "btn", href: `${BETA_SERVER.replace(/\/$/, "")}/install/${encodeURIComponent(S.inviteCode)}` }, icon("download"), "Install on iPhone"),
+      h("span", { class: "hint" }, "Opens a one-minute installer that adds Kernel to your Home Screen with your invite already set up. Or tap Share, then “Add to Home Screen”, and enter your invite code in Settings."));
     if (isIOS()) return h("span", { class: "hint" }, "In Safari, tap the Share button, then “Add to Home Screen”.");
     return h("span", { class: "hint" }, "In your browser menu, choose “Install app” or “Add to Home screen”.");
   }
