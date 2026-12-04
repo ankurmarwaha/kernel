@@ -100,7 +100,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
     statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false,
-    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: [], subMuted: []
+    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: [], subMuted: [], affinity: {}, affinityDay: null
   });
   let S = defaults();
   try {
@@ -164,12 +164,48 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
+  // ---------- learning feed: interest scores from what you do ----------
+  // Scores live on this phone only (S.affinity), per topic and per "Topic›Subtopic". They fade slowly
+  // (3% a day) so the feed follows what you're into now. Signals and weights:
+  //   read +1 · read for 8+ seconds +1 more · stash +3 · share +3 · open full article +2
+  //   swiped past in under 1.2 seconds −0.5 · More like this +6 · Less like this −6
+  const AFF_MIN = -20, AFF_MAX = 30, AFF_DECAY = 0.97;
+  const affKeys = (item) => {
+    if (!item) return [];
+    if (item.kind === "news") return ["Current Affairs", subKey("Current Affairs", item.topic)];
+    return [item.topic, ...(item.sub ? [subKey(item.topic, item.sub)] : [])];
+  };
+  function decayAffinity() {
+    const d = today();
+    if (!S.affinityDay) { S.affinityDay = d; return; }
+    const days = Math.round((Date.parse(d) - Date.parse(S.affinityDay)) / 864e5);
+    if (days <= 0) return;
+    const f = Math.pow(AFF_DECAY, Math.min(days, 365));
+    for (const k of Object.keys(S.affinity)) { S.affinity[k] = Math.round(S.affinity[k] * f * 100) / 100; if (Math.abs(S.affinity[k]) < 0.2) delete S.affinity[k]; }
+    S.affinityDay = d;
+  }
+  function learn(item, delta) {
+    const keys = affKeys(item);
+    if (!keys.length || !delta) return;
+    decayAffinity();
+    for (const k of keys) S.affinity[k] = Math.max(AFF_MIN, Math.min(AFF_MAX, (S.affinity[k] || 0) + delta));
+    save();
+  }
+  const learnById = (id, delta) => learn(ideaById(id), delta);
+  // How much to move an item up (positive) or down (negative) in the ranking: topic counts a little, subtopic more.
+  function affinityBoost(item) {
+    const [topicKey, subKeyed] = affKeys(item);
+    const v = 2 * (S.affinity[topicKey] || 0) + 4 * (subKeyed ? (S.affinity[subKeyed] || 0) : 0);
+    return Math.max(-80, Math.min(80, v));
+  }
+
   // Daily order: your own new ideas, then your interests, then the rest; shuffled per day; read ones sink.
+  // What you engage with rises; what you skip or mark "less like this" sinks.
   function orderedIdeas(list) {
     const t = today();
     // Your topics first; within them, subtopics you switched off drop back towards the general pool.
     const pref = (i) => i.mine ? 0 : !S.interests.includes(i.topic) ? 200 : subOn(i.topic, i.sub) ? 100 : 170;
-    const score = (i) => (S.read[i.id] ? 1000 : 0) + pref(i) + (i.book ? -50 : 0) + (hash(i.id + t) % 97);
+    const score = (i) => (S.read[i.id] ? 1000 : 0) + pref(i) + (i.book ? -50 : 0) - affinityBoost(i) + (hash(i.id + t) % 97);
     return [...list].sort((a, b) => score(a) - score(b));
   }
 
@@ -177,6 +213,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     if (S.read[id]) { if (!opts.onlyAdd) { delete S.read[id]; save(); } return; }
     S.read[id] = today();
     track(id.startsWith("news-") ? "newsRead" : /-ch\d+$/.test(id) ? "chapterReads" : "ideasRead");
+    learnById(id, 1);
     const t = today();
     if (S.lastDay !== t) { S.streak = (S.lastDay === dayKey(-1)) ? S.streak + 1 : 1; S.lastDay = t; }
     S.days[t] = (S.days[t] || 0) + 1;
@@ -218,7 +255,9 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     left: '<path d="M15 5l-7 7 7 7"/>',
     right: '<path d="M9 5l7 7-7 7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>'
+    download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+    thumbUp: '<path d="M7 10v11H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h5.5a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.1 21H7"/>',
+    thumbDown: '<path d="M7 14V3H4v11zM7 14l4 7a2 2 0 0 0 3-2l-1-5h5.5a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 17.1 3H7"/>'
   };
   function icon(name) {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -264,7 +303,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
-      idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") }, `${idea.source} · Read full article ↗`)
+      idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(idea, 2); } }, `${idea.source} · Read full article ↗`)
       : idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
       : idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
       opts.preview ? null : h("div", { class: "card-foot" },
@@ -299,7 +338,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         return h("label", { class: "check-row", for: cid },
           h("input", { type: "checkbox", id: cid, checked: S.stash[name].includes(id), onchange: (e) => {
             const arr = S.stash[name];
-            if (e.target.checked) { if (!arr.includes(id)) { arr.unshift(id); keepNews(id); track("stashes"); } buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
+            if (e.target.checked) { if (!arr.includes(id)) { arr.unshift(id); keepNews(id); track("stashes"); learnById(id, 3); } buzz(10); } else S.stash[name] = arr.filter(x => x !== id);
             save();
           } }), name, h("span", { class: "hint", style: "margin-left:auto" }, String(S.stash[name].length)));
       }));
@@ -311,7 +350,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       const name = input.value.trim();
       if (!name) return;
       if (!S.stash[name]) S.stash[name] = [];
-      if (!S.stash[name].includes(id)) { S.stash[name].unshift(id); keepNews(id); track("stashes"); }
+      if (!S.stash[name].includes(id)) { S.stash[name].unshift(id); keepNews(id); track("stashes"); learnById(id, 3); }
       input.value = ""; save(); draw(); buzz(10);
     } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, input), h("button", { class: "btn ghost", type: "submit" }, "Add"));
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
@@ -357,9 +396,21 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
   // The "read next" pool for endless reading. Where news goes depends on Settings → News brief:
   // "first" = news before ideas, "mixed" = one story after every 3 ideas, "card" = only via the Today's brief card.
+  // News is ordered by how much you engage with each section. About 1 in 8 ideas is a "discovery" pick
+  // from outside your topics, so the feed doesn't narrow to the same few subjects.
+  const DISCOVERY_EVERY = 8;
   const unreadPool = (exclude) => {
-    const news = S.newsPlace === "card" ? [] : briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id));
-    const ideas = orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id));
+    const news = S.newsPlace === "card" ? [] : briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id))
+      .map((n, k) => ({ n, k })).sort((a, b) => (affinityBoost(b.n) - affinityBoost(a.n)) || (a.k - b.k)).map(x => x.n);
+    const ranked = orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id));
+    const outside = (i) => !i.mine && !S.interests.includes(i.topic) && affinityBoost(i) >= 0;
+    const discover = S.interests.length ? ranked.filter(outside) : [];
+    const main = ranked.filter(i => !discover.includes(i));
+    const ideas = [];
+    while (main.length || discover.length) {
+      ideas.push(...main.splice(0, DISCOVERY_EVERY - 1));
+      if (discover.length) ideas.push(discover.shift());
+    }
     if (S.newsPlace !== "mixed") return [...news, ...ideas];
     const out = [];
     while (news.length || ideas.length) { out.push(...ideas.splice(0, 3)); if (news.length) out.push(news.shift()); }
@@ -426,12 +477,44 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
           e.currentTarget.disabled = true;
         } }, `Not interested in ${item.topic} news`) : null,
         h("div", { class: "reel-actions" },
-          isNews && item.url ? h("a", { class: "btn read-full", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") },
+          isNews && item.url ? h("a", { class: "btn read-full", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(item, 2); } },
             "Read full article", h("span", { class: "hint", style: "color:inherit;opacity:.8" }, hostOf(item.url)), icon("right")) : null,
           stashBtn,
-          isNews ? null : h("button", { class: "icon-btn only", "aria-label": "Share", onclick: () => openShareSheet(item) }, icon("share"))),
+          isNews ? null : h("button", { class: "icon-btn only", "aria-label": "Share", onclick: () => openShareSheet(item) }, icon("share")),
+          likeButtons(item)),
         i === 0 && !S.reelHintSeen ? h("div", { class: "reel-hint", "aria-hidden": "true" }, icon("right"), "Swipe up for the next read") : null);
       return h("section", { class: "reel-item", "data-i": String(i) }, card);
+    }
+
+    // More / Less like this: a strong signal for this card's subtopic (or news section).
+    // "Less" also drops queued cards of the same kind that you haven't reached yet.
+    function likeButtons(item) {
+      const label = item.kind === "news" ? `${item.topic} news` : (item.sub || item.topic);
+      const more = h("button", { class: "icon-btn only like-btn", "aria-label": `More like this: ${label}`, title: "More like this" }, icon("thumbUp"));
+      const less = h("button", { class: "icon-btn only like-btn", "aria-label": `Less like this: ${label}`, title: "Less like this" }, icon("thumbDown"));
+      const set = (which) => {
+        const delta = which === "more" ? 6 : -6;
+        learn(item, delta); track(which === "more" ? "moreLike" : "lessLike"); buzz(10);
+        more.classList.toggle("on", which === "more"); less.classList.toggle("on", which === "less");
+        more.disabled = less.disabled = true;
+        if (which === "less") dropQueued(item);
+        toast(which === "more" ? `You'll see more ${label}` : `You'll see less ${label}`);
+      };
+      more.addEventListener("click", () => set("more"));
+      less.addEventListener("click", () => set("less"));
+      return [more, less];
+    }
+    function dropQueued(item) {
+      const kindOf = (x) => affKeys(x)[1] || affKeys(x)[0];
+      const same = (x) => kindOf(x) === kindOf(item);
+      for (let j = deck.length - 1; j > active + 1; j--) {
+        if (same(deck[j]) && !S.read[deck[j].id]) {
+          reel.querySelector(`.reel-item[data-i="${j}"]`)?.remove();
+          deck.splice(j, 1);
+        }
+      }
+      [...reel.querySelectorAll(".reel-item[data-i]")].forEach((n, x) => n.dataset.i = String(x));
+      topUp();
     }
 
     function endSlide() {
@@ -464,9 +547,15 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       for (const m of more) { inDeck.add(m.id); deck.push(m); const el = slide(m, deck.length - 1); reel.append(el); obs.observe(el); }
     }
 
+    const judged = new Set(); // each card teaches the feed once per session
     function markActiveIfDwelled() {
       const item = deck[active];
-      if (item && Date.now() - activeSince > 2000 && !S.read[item.id]) { markRead(item.id, { onlyAdd: true }); readThisSession++; }
+      if (!item) return;
+      const dwell = Date.now() - activeSince;
+      if (dwell > 2000 && !S.read[item.id]) { markRead(item.id, { onlyAdd: true }); readThisSession++; }
+      if (judged.has(item.id)) return;
+      if (dwell >= 8000) { learn(item, 1); judged.add(item.id); }          // stayed to really read it
+      else if (dwell < 1200 && !S.read[item.id]) { learn(item, -0.5); judged.add(item.id); } // swiped straight past
     }
     function setActive(i) {
       if (i === active) return;
@@ -815,7 +904,32 @@ ${text}
         h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, cells),
         h("div", { class: "heat-legend" }, "Less", h("span", { class: "heat-grid", style: "display:flex;gap:4px" }, h("i", { style: "width:12px;height:12px" }), h("i", { class: "l1", style: "width:12px;height:12px" }), h("i", { class: "l2", style: "width:12px;height:12px" }), h("i", { class: "l3", style: "width:12px;height:12px" })), `Goal (${S.goal})`, h("span", { style: "margin-left:auto" }, `Best day: ${best}`))),
       h("h2", { class: "sub" }, "Read by topic"),
-      h("div", { class: "topic-bars" }, byTopic.map(x => h("div", { class: "tb" }, h("span", null, x.t), h("div", { class: "track" }, h("span", { style: `width:${x.n / max * 100}%` })), h("em", null, String(x.n)))))
+      h("div", { class: "topic-bars" }, byTopic.map(x => h("div", { class: "tb" }, h("span", null, x.t), h("div", { class: "track" }, h("span", { style: `width:${x.n / max * 100}%` })), h("em", null, String(x.n))))),
+      intoSection()
+    ];
+  }
+
+  // What the feed has learned (subtopics only; topic scores are a coarser copy of the same signals).
+  function intoSection() {
+    decayAffinity();
+    const entries = Object.entries(S.affinity || {}).filter(([k]) => k.includes("›"));
+    const likes = entries.filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const dislikes = entries.filter(([, v]) => v <= -1).sort((a, b) => a[1] - b[1]).slice(0, 4);
+    const nice = (k) => { const [t, s] = k.split("›"); return t === "Current Affairs" ? `${s} news` : s; };
+    const top = Math.max(1, ...likes.map(([, v]) => v));
+    let armed = false;
+    return [
+      h("h2", { class: "sub" }, "What you're into"),
+      h("div", { class: "group", style: "gap:10px" },
+        h("span", { class: "hint" }, "Kernel learns from what you read, stash, share and skip, and from More / Less like this. It's kept only on this phone."),
+        likes.length ? h("div", { class: "topic-bars", style: "border:0;padding:0" }, likes.map(([k, v]) =>
+          h("div", { class: "tb" }, h("span", null, nice(k)), h("div", { class: "track" }, h("span", { style: `width:${Math.round(v / top * 100)}%` })), h("em", null, "")))) :
+          h("span", { class: "hint" }, "Nothing yet. Read a few ideas in Start reading and this fills in."),
+        dislikes.length ? h("span", { class: "hint" }, "Showing less: " + dislikes.map(([k]) => nice(k)).join(", ")) : null,
+        Object.keys(S.affinity || {}).length ? h("div", null, h("button", { class: "btn ghost", onclick: (e) => {
+          if (!armed) { armed = true; e.currentTarget.textContent = "Tap again to reset what Kernel has learned"; return; }
+          S.affinity = {}; S.affinityDay = today(); save(); toast("Personalization reset"); render();
+        } }, "Reset what Kernel has learned")) : null)
     ];
   }
 
@@ -1305,6 +1419,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
 
   async function openShareSheet(idea) {
+    learn(idea, 3);
     track("shares");
     const close = () => { scrim.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", esc); };
     const esc = (e) => { if (e.key === "Escape") close(); };

@@ -49,7 +49,7 @@ if (stats.length) {
     return {
       Friend: who(invite), "Days active": list.length, Opens: sum("opens"), "News read": sum("newsRead"), "Articles opened": sum("newsClicks"), "News off": sum("newsOptOut") > sum("newsOptIn") ? "yes" : "", "Ideas read": sum("ideasRead"),
       Chapters: sum("chapterReads"), "Books opened": sum("libBookViews") + sum("ownBookViews"), Finished: sum("booksFinished"),
-      Stashed: sum("stashes"), Shared: sum("shares"), "Goal days": sum("goalMet"), Streak: last.streak,
+      Stashed: sum("stashes"), "More/Less": `${sum("moreLike")}/${sum("lessLike")}`, Shared: sum("shares"), "Goal days": sum("goalMet"), Streak: last.streak,
       Installed: last.installed ? "yes" : "no", "Last seen": when(last.lastSeen)
     };
   }).sort((a, b) => a.Friend.localeCompare(b.Friend));

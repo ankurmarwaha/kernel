@@ -285,6 +285,11 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 .reel-hint svg { transform: rotate(-90deg); }
 @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
+/* more / less like this */
+.like-btn { color: var(--muted); }
+.like-btn.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.like-btn:disabled:not(.on) { opacity: .4; }
+
 /* two-level topics */
 .refine summary { font-size: 13.5px; }
 .refine-list { display: grid; gap: 14px; margin-top: 12px; }
