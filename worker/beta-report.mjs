@@ -47,7 +47,7 @@ if (stats.length) {
     const sum = (f) => list.reduce((n, s) => n + (Number(s.counts?.[f]) || 0), 0);
     const last = list.slice().sort((a, b) => a.lastSeen.localeCompare(b.lastSeen)).at(-1);
     return {
-      Friend: who(invite), "Days active": list.length, Opens: sum("opens"), "News read": sum("newsRead"), "Articles opened": sum("newsClicks"), "Ideas read": sum("ideasRead"),
+      Friend: who(invite), "Days active": list.length, Opens: sum("opens"), "News read": sum("newsRead"), "Articles opened": sum("newsClicks"), "News off": sum("newsOptOut") > sum("newsOptIn") ? "yes" : "", "Ideas read": sum("ideasRead"),
       Chapters: sum("chapterReads"), "Books opened": sum("libBookViews") + sum("ownBookViews"), Finished: sum("booksFinished"),
       Stashed: sum("stashes"), Shared: sum("shares"), "Goal days": sum("goalMet"), Streak: last.streak,
       Installed: last.installed ? "yes" : "no", "Last seen": when(last.lastSeen)

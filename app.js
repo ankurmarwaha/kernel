@@ -69,7 +69,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
-    statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false
+    statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false,
+    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: []
   });
   let S = defaults();
   try {
@@ -290,9 +291,13 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
   // ---------- daily news brief (cached on the beta server, written once a day) ----------
   const BRIEF_MAX_AGE_H = 36;
-  const briefStories = () => {
+  const NEWS_SECTIONS = ["World", "Business & Markets", "Tech & Science", "Health", "Australia"];
+  const briefFresh = () => { const b = S.brief; return !!b?.stories?.length && Date.now() - Date.parse(b.generatedAt) <= BRIEF_MAX_AGE_H * 36e5; };
+  // Today's stories the person has chosen to see: nothing if the brief is off, and no muted sections.
+  const briefStories = () => allBriefStories().filter(s => S.newsOn !== false && !(S.newsMuted || []).includes(s.topic));
+  const allBriefStories = () => {
     const b = S.brief;
-    if (!b?.stories?.length || Date.now() - Date.parse(b.generatedAt) > BRIEF_MAX_AGE_H * 36e5) return [];
+    if (!briefFresh()) return [];
     return b.stories.map(s => ({
       id: `news-${b.id}-${s.id}`, kind: "news", topic: s.section, title: s.headline, body: s.summary,
       why: s.why, source: s.source, url: /^https:\/\//.test(s.url) ? s.url : "", publishedAt: s.publishedAt,
@@ -318,11 +323,20 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   }
   const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
 
-  // The "read next" pool for endless reading: unread news first, then unread ideas in today's order.
-  const unreadPool = (exclude) => [
-    ...briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id)),
-    ...orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id))
-  ];
+  // The "read next" pool for endless reading. Where news goes depends on Settings → News brief:
+  // "first" = news before ideas, "mixed" = one story after every 3 ideas, "card" = only via the Today's brief card.
+  const unreadPool = (exclude) => {
+    const news = S.newsPlace === "card" ? [] : briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id));
+    const ideas = orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id));
+    if (S.newsPlace !== "mixed") return [...news, ...ideas];
+    const out = [];
+    while (news.length || ideas.length) { out.push(...ideas.splice(0, 3)); if (news.length) out.push(news.shift()); }
+    return out;
+  };
+  function setNews(on) {
+    S.newsOn = on; S.newsChoiceMade = true; save();
+    track(on ? "newsOptIn" : "newsOptOut");
+  }
 
   // ---------- reader: full-screen, swipe up for the next 30-second read ----------
   // opts.endless: keep adding unread news and ideas as you go, like a feed of short videos, but reading.
@@ -373,6 +387,12 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         isNews ? ideaChip(item) : null,
         h("div", { class: "source", style: "white-space:normal" },
           isNews ? `${item.source}${item.publishedAt ? " · " + ago(item.publishedAt) : ""} · Summary by AI` : (item.source || "")),
+        isNews ? h("button", { class: "linkish", onclick: (e) => {
+          if (!S.newsMuted.includes(item.topic)) S.newsMuted = [...S.newsMuted, item.topic];
+          S.newsChoiceMade = true; save(); track("newsLess");
+          e.currentTarget.textContent = `${item.topic} news hidden from now on. Change it in Settings → News brief.`;
+          e.currentTarget.disabled = true;
+        } }, `Not interested in ${item.topic} news`) : null,
         h("div", { class: "reel-actions" },
           isNews && item.url ? h("a", { class: "btn read-full", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") },
             "Read full article", h("span", { class: "hint", style: "color:inherit;opacity:.8" }, hostOf(item.url)), icon("right")) : null,
@@ -595,7 +615,9 @@ ${text}
           h("small", null, `${done} / ${S.goal}`)),
         h("button", { class: "btn block", disabled: !unread.length && !briefStories().some(n => !S.read[n.id]), onclick: () => startReading() },
           icon("play"), done >= S.goal ? "Keep reading" : "Start reading"),
-        h("span", { class: "hint", style: "text-align:center" }, "Swipe up for the next 30-second read. Today's news comes first.")),
+        h("span", { class: "hint", style: "text-align:center" }, "Swipe up for the next 30-second read." +
+          (briefStories().length && S.newsPlace !== "card" ? (S.newsPlace === "mixed" ? " Today's news is mixed in." : " Today's news comes first.") : ""))),
+      newsChoiceCard(),
       briefCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
@@ -604,6 +626,17 @@ ${text}
         : h("div", { class: "empty" }, q ? `No ideas match “${query.trim()}”.` : "No ideas in this topic yet. Extract some from an article on the Extract tab.")
     ];
   }
+  // One-time question for people who joined before the news brief was optional.
+  function newsChoiceCard() {
+    if (S.newsChoiceMade || !S.onboarded || !allBriefStories().length) return null;
+    return h("section", { class: "notice news-choice", "aria-label": "Daily news brief" },
+      h("strong", null, "Keep the daily news brief?"),
+      h("span", null, "Kernel now includes the 6 biggest stories each morning as 30-second reads. It's your choice: you can also pick sections or where news appears in Settings."),
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: () => { setNews(true); toast("News brief kept"); render(); } }, "Keep it"),
+        h("button", { class: "btn ghost", onclick: () => { setNews(false); toast("News is off. Turn it back on in Settings."); render(); } }, "Turn off")));
+  }
+
   function briefCard() {
     const news = briefStories();
     if (!news.length) return null;
@@ -1443,6 +1476,26 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           if (TOPICS.some(t => t.toLowerCase() === v.toLowerCase())) { toast(`${v} is already a category`); return; }
           S.categories.push(v); S.interests.push(v); refreshTopics(); save(); toast(`Added ${v}`); render();
         } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "newCat", name: "newCat", placeholder: "New category", maxlength: "30", autocomplete: "off" })), h("button", { class: "btn ghost", type: "submit" }, icon("plus"), "Add"))),
+      IN_CLAUDE || !BETA_SERVER ? null : h("section", { class: "group" },
+        h("h3", null, "News brief"),
+        h("label", { class: "check-row", for: "newsOn", style: "border:0;padding:0" },
+          h("input", { type: "checkbox", id: "newsOn", checked: S.newsOn !== false, onchange: (e) => { setNews(e.target.checked); render(); } }),
+          h("span", null, "Show the daily news brief", h("br"), h("span", { class: "hint" }, "6 top stories each morning as 30-second reads, with links to the full articles."))),
+        S.newsOn === false ? null : [
+          h("span", { class: "hint", style: "font-weight:500" }, "Sections"),
+          h("div", { class: "topic-grid" }, NEWS_SECTIONS.map(sec => {
+            const on = !(S.newsMuted || []).includes(sec);
+            return h("button", { class: "topic-toggle", "aria-pressed": String(on), onclick: () => {
+              S.newsMuted = on ? [...S.newsMuted, sec] : S.newsMuted.filter(x => x !== sec);
+              S.newsChoiceMade = true; save(); render();
+            } }, sec, on ? icon("check") : null);
+          })),
+          h("span", { class: "hint", style: "font-weight:500" }, "Where news appears when you tap Start reading"),
+          h("div", { class: "seg", role: "group", "aria-label": "Where news appears" },
+            [["first", "First"], ["mixed", "Mixed in"], ["card", "Card only"]].map(([v, l]) =>
+              h("button", { "aria-pressed": String((S.newsPlace || "first") === v), onclick: () => { S.newsPlace = v; S.newsChoiceMade = true; save(); render(); } }, l))),
+          h("span", { class: "hint" }, S.newsPlace === "mixed" ? "One story after every 3 ideas." : S.newsPlace === "card" ? "News stays in the Today's brief card on the feed." : "Today's unread stories come before ideas.")
+        ]),
       h("section", { class: "group" },
         h("h3", null, "Appearance"),
         seg([["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], S.theme, v => S.theme = v)),
@@ -1517,13 +1570,16 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   // ---------- onboarding ----------
   function showOnboarding() {
-    let step = 0; const picks = new Set(S.interests); let goal = S.goal;
+    let step = 0; const picks = new Set(S.interests); let goal = S.goal; let wantNews = S.newsOn !== false;
     const root = h("div", { class: "onboard", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to Kernel" });
     const inner = h("div", { class: "onboard-inner" });
     root.append(inner);
-    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
+    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; if (!IN_CLAUDE && BETA_SERVER) setNews(wantNews); save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
     function draw() {
-      const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, [0, 1, 2].map(i => h("i", { class: i <= step ? "on" : "" })));
+      const hasNewsStep = !IN_CLAUDE && !!BETA_SERVER;
+      const steps = hasNewsStep ? [0, 1, 2, 3] : [0, 1, 2];
+      const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, steps.map(i => h("i", { class: i <= step ? "on" : "" })));
+      if (step === 2 && !hasNewsStep) step = 3;
       if (step === 0) inner.replaceChildren(dots,
         h("h1", null, "Big ideas, ", h("span", { class: "hl" }, "one minute"), " at a time."),
         h("p", { class: "lede", style: "font-size:17px" }, "Kernel gives you short, useful ideas and 5-minute book summaries. Stash the ones you like, build a daily habit, and turn your own reading into cards with Claude."),
@@ -1533,6 +1589,19 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("p", { class: "lede" }, "Pick a few. You'll see these first, and you can change them any time."),
         h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(picks.has(t)), onclick: () => { picks.has(t) ? picks.delete(t) : picks.add(t); buzz(8); draw(); } }, t, picks.has(t) ? icon("check") : null))),
         h("button", { class: "btn block", onclick: () => { step = 2; draw(); } }, picks.size ? `Continue with ${picks.size}` : "Skip for now"));
+      else if (step === 2) {
+        const sample = allBriefStories().slice(0, 3).map(s => [s.topic, s.title]);
+        const preview = sample.length ? sample : [["World", "The biggest world story of the morning"], ["Business & Markets", "What moved markets and why"], ["Tech & Science", "A discovery worth knowing about"]];
+        inner.replaceChildren(dots,
+          h("h1", null, "Want a 2-minute ", h("span", { class: "hl" }, "daily news brief"), "?"),
+          h("p", { class: "lede" }, "Every morning: the 6 biggest stories from the BBC, The Guardian, NPR, Al Jazeera and ABC, each as a 30-second read with a link to the full article."),
+          h("ol", { class: "brief-list brief-preview" }, preview.map(([sec, t]) => h("li", null, h("span", { class: "brief-sec" }, sec), h("span", null, t)))),
+          h("div", { class: "seg", role: "group", "aria-label": "Daily news brief" },
+            h("button", { "aria-pressed": String(wantNews), onclick: () => { wantNews = true; draw(); } }, "Yes, include news"),
+            h("button", { "aria-pressed": String(!wantNews), onclick: () => { wantNews = false; draw(); } }, "No news, thanks")),
+          h("p", { class: "hint", style: "margin:0" }, "You can change this any time in Settings."),
+          h("button", { class: "btn block", onclick: () => { step = 3; draw(); } }, "Continue"));
+      }
       else inner.replaceChildren(dots,
         h("h1", null, "How many ideas a day?"),
         h("p", { class: "lede" }, "Small and steady beats big and rare. Each idea takes about 20 seconds."),

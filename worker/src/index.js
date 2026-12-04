@@ -149,7 +149,7 @@ async function handleFeedback(req, env) {
 }
 
 // Anonymous usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names.
-const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
+const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
 const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function handleStats(req, env) {
