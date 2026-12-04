@@ -79,7 +79,8 @@ Invoke-RestMethod https://kernel-beta.<your-subdomain>.workers.dev/admin/usage -
 ```
 
 ## Everyday changes
-- **Add or remove a friend:** update the list in `invites.local.txt`, then run `npx wrangler secret put INVITE_CODES` and paste the new list. It takes effect right away.
+- **Add or remove a friend:** update the comma-separated line in `invites.local.txt`, then run `node set-invites.mjs`. It sends the whole list to Cloudflare without copy-and-paste and takes effect right away. Pasting by hand is easy to get wrong, and the secret is replaced, not added to.
+- **iPhone installer links:** `https://kernel-beta.kernel-beta.workers.dev/install/<code>`. These work for as long as the code is in the list; they don't expire.
 - **Change limits:** edit `DAILY_UNITS` or `GLOBAL_DAILY_UNITS`, then deploy.
 - **Replace your API key** (yours expires on 31 December): run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the new key. No redeploy is needed.
 - **Switch the beta off:** set the `INVITE_CODES` secret to a single dash (`-`), or delete the Worker in the Cloudflare dashboard.
