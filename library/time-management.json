@@ -8,12 +8,36 @@
     "oneLiner": "The ability to focus without distraction on hard tasks is becoming rare and valuable, so train it and protect time for it.",
     "overview": "Cal Newport, a computer science professor, argues that deep work, professional activity done in distraction-free concentration that pushes your abilities to their limit, is both increasingly valuable and increasingly rare. Email, chat and social media pull us into shallow work: logistical tasks that are easy to replicate. The first part of the book makes the case for depth; the second offers rules for cultivating it, including scheduling deep work deliberately, embracing boredom, quitting social media that doesn't serve your goals and draining the shallows. It is a manifesto and a practical guide for anyone whose work depends on thinking.",
     "ideas": [
-      { "title": "Depth is rare and valuable", "body": "As more work becomes knowledge work, the people who can learn hard things quickly and produce high-quality results thrive. Both depend on sustained concentration. Yet modern workplaces reward looking busy and responding fast. If you can do what others can't, focus deeply for long stretches, you gain a real advantage." },
-      { "title": "Schedule deep work deliberately", "body": "Deep work rarely happens by accident. Newport describes several approaches: going fully monastic, splitting time between deep and shallow periods, keeping a daily rhythm of focus blocks, or fitting depth in whenever possible. For most people, a rhythm works best: block the same 90 minutes every morning and treat it like an important meeting." },
-      { "title": "Ritualize your focus", "body": "Decide in advance where you'll work, for how long, what's allowed (no internet, for example) and how you'll support your work with coffee, walks or a set start time. Rituals reduce the willpower needed to begin. Over time, entering your ritual signals to your brain that it's time to concentrate." },
-      { "title": "Embrace boredom", "body": "If you reach for your phone at every pause, your brain gets used to constant novelty and struggles to concentrate. Newport suggests scheduling internet use and staying offline outside those blocks, even when bored in a queue. Training yourself to tolerate boredom rebuilds your capacity for focus." },
-      { "title": "Be choosy about online tools", "body": "Rather than asking whether a tool has any benefit, ask whether its benefits outweigh its costs to your most important goals. Many social apps offer minor value at a big cost in attention. Try a 30-day break from a tool; if no one notices and your life isn't worse, consider leaving it for good." },
-      { "title": "Drain the shallows", "body": "Shallow work is unavoidable, but it can be contained. Plan every minute of your workday in blocks, ask how long a task would take to train a smart graduate to do it as a test of depth, set a hard stop time for work, and make emails more efficient by writing replies that close loops. Less shallow work leaves room for deep work." }
+      {
+        "title": "Depth is rare and valuable",
+        "body": "As more work becomes knowledge work, the people who can learn hard things quickly and produce high-quality results thrive. Both depend on sustained concentration. Yet modern workplaces reward looking busy and responding fast. If you can do what others can't, focus deeply for long stretches, you gain a real advantage.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Schedule deep work deliberately",
+        "body": "Deep work rarely happens by accident. Newport describes several approaches: going fully monastic, splitting time between deep and shallow periods, keeping a daily rhythm of focus blocks, or fitting depth in whenever possible. For most people, a rhythm works best: block the same 90 minutes every morning and treat it like an important meeting.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Ritualize your focus",
+        "body": "Decide in advance where you'll work, for how long, what's allowed (no internet, for example) and how you'll support your work with coffee, walks or a set start time. Rituals reduce the willpower needed to begin. Over time, entering your ritual signals to your brain that it's time to concentrate.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Embrace boredom",
+        "body": "If you reach for your phone at every pause, your brain gets used to constant novelty and struggles to concentrate. Newport suggests scheduling internet use and staying offline outside those blocks, even when bored in a queue. Training yourself to tolerate boredom rebuilds your capacity for focus.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Be choosy about online tools",
+        "body": "Rather than asking whether a tool has any benefit, ask whether its benefits outweigh its costs to your most important goals. Many social apps offer minor value at a big cost in attention. Try a 30-day break from a tool; if no one notices and your life isn't worse, consider leaving it for good.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Drain the shallows",
+        "body": "Shallow work is unavoidable, but it can be contained. Plan every minute of your workday in blocks, ask how long a task would take to train a smart graduate to do it as a test of depth, set a hard stop time for work, and make emails more efficient by writing replies that close loops. Less shallow work leaves room for deep work.",
+        "sub": "Productivity"
+      }
     ],
     "actions": [
       "Block 90 minutes on your calendar tomorrow morning for one important task, with notifications off.",
@@ -33,12 +57,36 @@
     "oneLiner": "Get every commitment out of your head into a trusted system, decide the next action, and your mind is free to focus.",
     "overview": "David Allen's method, known as GTD, rests on a simple insight: your mind is for having ideas, not holding them. Unfinished commitments nag at your attention and create stress. The cure is a five-step workflow: capture everything that has your attention, clarify what each item means and what the next action is, organize it into the right lists, reflect through a weekly review, and engage by choosing what to do in the moment. The book also covers how to plan projects naturally and how to set up a physical and digital system. Many productivity apps are built on its ideas.",
     "ideas": [
-      { "title": "Your mind is a poor storage device", "body": "Every open loop, a call to return, a report to finish, a gift to buy, quietly takes up mental space and resurfaces at the wrong time. Allen argues that stress often comes from commitments you haven't clarified, not from having too much to do. Getting them out of your head and into a system you trust brings a sense of calm he likens to a mind like water." },
-      { "title": "Capture everything", "body": "Collect every task, idea and commitment in a few inboxes: a notebook, an app, a tray on your desk. Don't judge or organize while capturing; just get it out. Start with a full mind sweep, writing down everything that's on your mind, from big projects to small errands. Most people are surprised by how long the list is." },
-      { "title": "Decide the very next action", "body": "For each item, ask: is it actionable? If not, delete it, file it as reference or put it on a someday-maybe list. If it is, what's the next physical, visible action? Plan party is vague; Email Sam to choose a date is clear. If an action takes less than two minutes, do it now." },
-      { "title": "Organize by context and projects", "body": "Keep a projects list for anything needing more than one step, and next-action lists grouped by context, such as calls, computer, errands or at home. Put time-specific items on your calendar and nothing else, so the calendar stays trustworthy. When you're in a particular context, you can see exactly what you can do there." },
-      { "title": "The weekly review keeps the system alive", "body": "Once a week, empty your inboxes, update your lists, check your calendar and review your projects so each has a next action. Without this habit, the system decays and your mind stops trusting it. Block an hour on Friday afternoon or Sunday evening and treat it as non-negotiable." },
-      { "title": "Plan projects naturally", "body": "Allen suggests planning the way your mind naturally does: define the purpose, imagine what success looks like, brainstorm ideas, organize them and decide next actions. Most projects need only the last step, but complex ones benefit from the full process. Clarifying purpose first makes decisions along the way much easier." }
+      {
+        "title": "Your mind is a poor storage device",
+        "body": "Every open loop, a call to return, a report to finish, a gift to buy, quietly takes up mental space and resurfaces at the wrong time. Allen argues that stress often comes from commitments you haven't clarified, not from having too much to do. Getting them out of your head and into a system you trust brings a sense of calm he likens to a mind like water.",
+        "sub": "Planning & systems"
+      },
+      {
+        "title": "Capture everything",
+        "body": "Collect every task, idea and commitment in a few inboxes: a notebook, an app, a tray on your desk. Don't judge or organize while capturing; just get it out. Start with a full mind sweep, writing down everything that's on your mind, from big projects to small errands. Most people are surprised by how long the list is.",
+        "sub": "Planning & systems"
+      },
+      {
+        "title": "Decide the very next action",
+        "body": "For each item, ask: is it actionable? If not, delete it, file it as reference or put it on a someday-maybe list. If it is, what's the next physical, visible action? Plan party is vague; Email Sam to choose a date is clear. If an action takes less than two minutes, do it now.",
+        "sub": "Productivity"
+      },
+      {
+        "title": "Organize by context and projects",
+        "body": "Keep a projects list for anything needing more than one step, and next-action lists grouped by context, such as calls, computer, errands or at home. Put time-specific items on your calendar and nothing else, so the calendar stays trustworthy. When you're in a particular context, you can see exactly what you can do there.",
+        "sub": "Planning & systems"
+      },
+      {
+        "title": "The weekly review keeps the system alive",
+        "body": "Once a week, empty your inboxes, update your lists, check your calendar and review your projects so each has a next action. Without this habit, the system decays and your mind stops trusting it. Block an hour on Friday afternoon or Sunday evening and treat it as non-negotiable.",
+        "sub": "Planning & systems"
+      },
+      {
+        "title": "Plan projects naturally",
+        "body": "Allen suggests planning the way your mind naturally does: define the purpose, imagine what success looks like, brainstorm ideas, organize them and decide next actions. Most projects need only the last step, but complex ones benefit from the full process. Clarifying purpose first makes decisions along the way much easier.",
+        "sub": "Planning & systems"
+      }
     ],
     "actions": [
       "Do a 20-minute mind sweep and write down every open commitment.",
@@ -58,12 +106,36 @@
     "oneLiner": "Life is short and you'll never get everything done, so stop chasing control and choose what matters.",
     "overview": "The average human lifespan is about four thousand weeks. Oliver Burkeman uses this sobering number to challenge the productivity industry's promise that, with enough efficiency, we'll eventually get on top of everything. He argues that the more efficient we become, the more demands we attract, and that trying to master time makes us anxious. Instead, he invites readers to accept their finitude: to make hard choices, embrace missing out, focus on a few things, tolerate discomfort and find meaning in the present rather than in some future when everything is finally sorted. It is a philosophical, refreshing take on time management.",
     "ideas": [
-      { "title": "You will never get it all done", "body": "There will always be more emails, tasks and ideas than time. Becoming more efficient only invites more demands, an efficiency trap. Accepting this isn't defeat; it's relief. Once you stop expecting to clear the list, you can start deciding deliberately what to neglect, instead of letting it happen by accident." },
-      { "title": "Every choice means missing out", "body": "Choosing one path means saying no to countless others, and that's what gives choices meaning. Burkeman suggests embracing the joy of missing out rather than fearing it. When you commit to a career, a relationship or a project, you're not losing options; you're giving your limited time a shape." },
-      { "title": "Pay yourself first, in time", "body": "Just as savers put money aside before spending, set aside time for what matters most before the day fills with other demands. If writing a book is important, write for an hour before checking email. Whatever you leave for when you have time will usually never get time." },
-      { "title": "Limit your work in progress", "body": "Burkeman recommends fixing a small number of projects you'll work on at once, perhaps three, and not starting another until one is finished. Keep a separate list for everything else. This forces prioritization and lets you finish things rather than juggling many half-done tasks." },
-      { "title": "Resist the urge for distraction", "body": "We often turn to distractions to escape the discomfort of facing our limits, whether boredom, difficulty or uncertainty. Notice that discomfort and stay with it for a moment instead of reaching for your phone. Accepting that meaningful work feels hard at times makes it easier to keep going." },
-      { "title": "Find meaning in the present", "body": "Many people treat today as preparation for a future when life will finally begin. Burkeman encourages valuing activities for their own sake: hobbies done badly, walks without a goal, time with friends. Life is happening now, in these weeks, not after the to-do list is cleared." }
+      {
+        "title": "You will never get it all done",
+        "body": "There will always be more emails, tasks and ideas than time. Becoming more efficient only invites more demands, an efficiency trap. Accepting this isn't defeat; it's relief. Once you stop expecting to clear the list, you can start deciding deliberately what to neglect, instead of letting it happen by accident.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Every choice means missing out",
+        "body": "Choosing one path means saying no to countless others, and that's what gives choices meaning. Burkeman suggests embracing the joy of missing out rather than fearing it. When you commit to a career, a relationship or a project, you're not losing options; you're giving your limited time a shape.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Pay yourself first, in time",
+        "body": "Just as savers put money aside before spending, set aside time for what matters most before the day fills with other demands. If writing a book is important, write for an hour before checking email. Whatever you leave for when you have time will usually never get time.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Limit your work in progress",
+        "body": "Burkeman recommends fixing a small number of projects you'll work on at once, perhaps three, and not starting another until one is finished. Keep a separate list for everything else. This forces prioritization and lets you finish things rather than juggling many half-done tasks.",
+        "sub": "Productivity"
+      },
+      {
+        "title": "Resist the urge for distraction",
+        "body": "We often turn to distractions to escape the discomfort of facing our limits, whether boredom, difficulty or uncertainty. Notice that discomfort and stay with it for a moment instead of reaching for your phone. Accepting that meaningful work feels hard at times makes it easier to keep going.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Find meaning in the present",
+        "body": "Many people treat today as preparation for a future when life will finally begin. Burkeman encourages valuing activities for their own sake: hobbies done badly, walks without a goal, time with friends. Life is happening now, in these weeks, not after the to-do list is cleared.",
+        "sub": "Priorities & saying no"
+      }
     ],
     "actions": [
       "Write your top three current projects and pause everything else until one is done.",
@@ -83,12 +155,36 @@
     "oneLiner": "Do less, but better: pursue only what's essential and say no to almost everything else.",
     "overview": "Greg McKeown argues that many capable people spread themselves too thin, making a millimeter of progress in a million directions. Essentialism is the disciplined pursuit of less: identifying what is truly vital, eliminating the rest, and making execution of the essential as easy as possible. The book is organized into three stages, explore, eliminate and execute, with practical techniques such as asking whether something is a clear yes, saying no gracefully, building buffers and designing routines. It's a guide to regaining control of your choices and putting your energy where it counts.",
     "ideas": [
-      { "title": "If you don't prioritize your life, someone else will", "body": "When we fail to decide what matters, other people's priorities fill our calendars. McKeown urges readers to reclaim the power to choose. Recognize that you can't do everything, that almost everything is noise, and that a few things are exceptionally valuable. Your job is to find those few." },
-      { "title": "Use the 90% rule", "body": "When evaluating an option, rate it on how well it fits your most important criteria. If it's not a clear yes, a 90 out of 100, treat it as a no. Anything in the 60s or 70s becomes a zero. This simple rule frees you from the many good opportunities that would crowd out the great ones." },
-      { "title": "Create space to think", "body": "Essentialists build time to explore and reflect: reading, walking, thinking without interruption. Without that space, you can't distinguish what's vital from what's merely urgent. Schedule a regular block of thinking time, even an hour a week, and protect it from meetings." },
-      { "title": "Say no gracefully", "body": "Saying no is hard because we fear disappointing people, but a clear, kind no earns more respect than a reluctant yes. Separate the decision from the relationship, offer an alternative when you can and use phrases like I'm flattered you thought of me, but I'm unable to commit. Practice small nos to build the skill." },
-      { "title": "Build buffers", "body": "Things almost always take longer than planned. Essentialists add a buffer, often 50% more time, to their estimates and prepare for things going wrong. This turns crises into minor inconveniences. Next time you plan a project, add extra time and decide in advance what you'll do if you fall behind." },
-      { "title": "Make execution effortless with routine", "body": "Once you've chosen the essentials, design routines so they happen almost automatically. Small wins build momentum, and a consistent routine removes the need to decide each day. Focus on what's important now, and celebrate progress rather than waiting for perfection." }
+      {
+        "title": "If you don't prioritize your life, someone else will",
+        "body": "When we fail to decide what matters, other people's priorities fill our calendars. McKeown urges readers to reclaim the power to choose. Recognize that you can't do everything, that almost everything is noise, and that a few things are exceptionally valuable. Your job is to find those few.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Use the 90% rule",
+        "body": "When evaluating an option, rate it on how well it fits your most important criteria. If it's not a clear yes, a 90 out of 100, treat it as a no. Anything in the 60s or 70s becomes a zero. This simple rule frees you from the many good opportunities that would crowd out the great ones.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Create space to think",
+        "body": "Essentialists build time to explore and reflect: reading, walking, thinking without interruption. Without that space, you can't distinguish what's vital from what's merely urgent. Schedule a regular block of thinking time, even an hour a week, and protect it from meetings.",
+        "sub": "Focus & deep work"
+      },
+      {
+        "title": "Say no gracefully",
+        "body": "Saying no is hard because we fear disappointing people, but a clear, kind no earns more respect than a reluctant yes. Separate the decision from the relationship, offer an alternative when you can and use phrases like I'm flattered you thought of me, but I'm unable to commit. Practice small nos to build the skill.",
+        "sub": "Priorities & saying no"
+      },
+      {
+        "title": "Build buffers",
+        "body": "Things almost always take longer than planned. Essentialists add a buffer, often 50% more time, to their estimates and prepare for things going wrong. This turns crises into minor inconveniences. Next time you plan a project, add extra time and decide in advance what you'll do if you fall behind.",
+        "sub": "Planning & systems"
+      },
+      {
+        "title": "Make execution effortless with routine",
+        "body": "Once you've chosen the essentials, design routines so they happen almost automatically. Small wins build momentum, and a consistent routine removes the need to decide each day. Focus on what's important now, and celebrate progress rather than waiting for perfection.",
+        "sub": "Productivity"
+      }
     ],
     "actions": [
       "List your commitments and mark each as a clear yes or not; drop or renegotiate one not.",

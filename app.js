@@ -17,7 +17,37 @@
   const TOPIC_RENAME = { "Money": "Investing & Money", "Productivity": "Time management" }; // from version 1
   const renameTopic = (t) => TOPIC_RENAME[t] || t;
   let TOPICS = [...BASE_TOPICS];
+  // Subtopics for each built-in topic. Ideas carry one in `sub`. Custom topics have none.
+  // (Current Affairs uses the news sections as its subtopics; see NEWS_SECTIONS.)
+  const SUBTOPICS = {
+    "Investing & Money": ["Investing basics", "Markets & economy", "Personal finance", "Money mindset", "Property & retirement"],
+    "Self-help": ["Mindset", "Purpose & meaning", "Resilience", "Personal effectiveness"],
+    "Time management": ["Productivity", "Focus & deep work", "Planning & systems", "Priorities & saying no"],
+    "Brain & Habits": ["Habits", "Neuroscience & rewiring", "Willpower & motivation", "Attention"],
+    "Psychology": ["Decision-making", "Biases", "Persuasion", "Emotions & happiness"],
+    "Health": ["Fitness", "Nutrition & hydration", "Sleep", "Mental health"],
+    "Communication": ["Conversations", "Writing & clarity", "Listening", "Feedback"],
+    "Leadership": ["Leading teams", "Ownership", "Delegation", "Culture & trust"],
+    "Learning": ["Study methods", "Memory", "Skill building"],
+    "Creativity": ["Idea generation", "Creative process"]
+  };
+  const subsOf = (topic) => SUBTOPICS[topic] || [];
+  const subKey = (topic, sub) => `${topic}›${sub}`;
+  const subOn = (topic, sub) => !sub || !(S.subMuted || []).includes(subKey(topic, sub));
+  const validSub = (topic, sub) => subsOf(topic).includes(sub) ? sub : null;
+  const subtopicGuide = () => Object.entries(SUBTOPICS).map(([t, subs]) => `${t}: ${subs.join(", ")}`).join("\n");
 
+  // Subtopic for each sample idea below, in the same order (s1..s32).
+  const SAMPLE_SUBS = [
+    "Productivity", "Productivity", "Focus & deep work", "Planning & systems",
+    "Biases", "Biases", "Biases", "Decision-making",
+    "Investing basics", "Personal finance", "Personal finance", "Personal finance",
+    "Fitness", "Sleep", "Nutrition & hydration", "Fitness",
+    "Writing & clarity", "Listening", "Conversations", "Feedback",
+    "Memory", "Study methods", "Study methods", "Skill building",
+    "Idea generation", "Idea generation", "Creative process", "Creative process",
+    "Leading teams", "Culture & trust", "Culture & trust", "Delegation"
+  ];
   // Original sample ideas, written for this app.
   const SAMPLE = [
     ["Productivity", "Work expands to fill the time you give it", "If a task has a week, it tends to take a week. Give small tasks short, explicit deadlines, like 25 minutes for an email batch, and you will often finish in that window without losing quality.", "Parkinson's law"],
@@ -52,7 +82,7 @@
     ["Leadership", "Disagree in private, align in public", "Debate decisions openly within the team, but once a call is made, support it together. Mixed signals in front of others erode trust faster than any single wrong decision.", "Disagree and commit"],
     ["Leadership", "Make it safe to bring bad news early", "If people get blamed for problems, they hide them until they are huge. Thank the person who raises an issue, then focus on the fix. Early warnings are the cheapest problems you will ever solve.", "Psychological safety"],
     ["Leadership", "Delegate outcomes, not steps", "Handing someone a checklist makes them a pair of hands. Describe the result you need and the limits they must respect, then let them choose how. They grow, and you get your time back.", "Outcome delegation"]
-  ].map(([topic, title, body, src], i) => ({ id: "s" + (i + 1), topic: renameTopic(topic), title, body, source: "Concept · " + src }));
+  ].map(([topic, title, body, src], i) => ({ id: "s" + (i + 1), topic: renameTopic(topic), sub: SAMPLE_SUBS[i] || null, title, body, source: "Concept · " + src }));
 
   const EXAMPLE_TEXT = `Most people try to build habits by relying on motivation, but motivation is unreliable. It rises and falls with mood, sleep and stress. A better approach is to design your environment so the habit becomes the easy default.
 
@@ -70,7 +100,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
     statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false,
-    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: []
+    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: [], subMuted: []
   });
   let S = defaults();
   try {
@@ -98,7 +128,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
   // ---------- ideas ----------
   const bookIdeas = (b) => (b.ideas || []).map((x, i) => ({
-    id: b.id + "-" + i, topic: b.category, title: x.title, body: x.body,
+    id: b.id + "-" + i, topic: b.category, sub: validSub(b.category, x.sub), title: x.title, body: x.body,
     source: `Book · ${b.title}${b.author ? " by " + b.author : ""}`, book: b.id
   }));
   // ---------- starter library (library/*.json, written ahead of time, no API calls) ----------
@@ -137,7 +167,9 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   // Daily order: your own new ideas, then your interests, then the rest; shuffled per day; read ones sink.
   function orderedIdeas(list) {
     const t = today();
-    const score = (i) => (S.read[i.id] ? 1000 : 0) + (i.mine ? 0 : (S.interests.includes(i.topic) ? 100 : 200)) + (i.book ? -50 : 0) + (hash(i.id + t) % 97);
+    // Your topics first; within them, subtopics you switched off drop back towards the general pool.
+    const pref = (i) => i.mine ? 0 : !S.interests.includes(i.topic) ? 200 : subOn(i.topic, i.sub) ? 100 : 170;
+    const score = (i) => (S.read[i.id] ? 1000 : 0) + pref(i) + (i.book ? -50 : 0) + (hash(i.id + t) % 97);
     return [...list].sort((a, b) => score(a) - score(b));
   }
 
@@ -229,7 +261,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const stashed = isStashed(idea.id);
     let armed = false;
     return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
-      h("div", { class: "eyebrow" }, idea.topic, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
+      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
       idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => track("newsClicks") }, `${idea.source} · Read full article ↗`)
@@ -378,7 +410,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       }) }, icon("stash"), h("span", null, stashed ? "Stashed" : "Stash"));
       const card = h("article", { class: "focus-card reel-card" + (isNews ? " news" : "") },
         h("div", { class: "eyebrow" },
-          isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic,
+          isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null,
           h("span", { "aria-hidden": "true" }, "·"), readSecs(item) + " sec",
           item.mine ? h("span", { class: "tag-new" }, "Yours") : null, item.book ? h("span", { class: "tag-new" }, "Book") : null),
         h("h3", null, stashed ? h("span", { class: "hl" }, item.title) : item.title),
@@ -503,8 +535,12 @@ For each idea:
 - "title": a claim, not a label, at most 9 words.
 - "body": 2-3 sentences, 35-70 words, plain language, understandable without the source. Include one concrete example or action.
 - "topic": exactly one of ${TOPICS.join(", ")}.
+- "sub": the best-fitting subtopic for that topic from the list below, or "" if none fits.
 Use only what the text supports. Do not invent statistics.
-Reply with only a JSON array, e.g. [{"title":"...","body":"...","topic":"Learning"}].
+Reply with only a JSON array, e.g. [{"title":"...","body":"...","topic":"Learning","sub":"Memory"}].
+
+Subtopics by topic:
+${subtopicGuide()}
 
 Source title: ${title || "(untitled)"}
 
@@ -592,17 +628,20 @@ ${text}
   }
 
   // ---------- views ----------
-  let topicFilter = "All", query = "";
+  let topicFilter = "All", subFilter = "All", query = "";
   function viewFeed() {
     const q = query.trim().toLowerCase();
     const pool = allIdeas().filter(i =>
       (topicFilter === "All" || (topicFilter === "Yours" ? i.mine : topicFilter === "From books" ? i.book : i.topic === topicFilter)) &&
+      (subFilter === "All" || i.sub === subFilter) &&
       (!q || (i.title + " " + i.body + " " + i.topic + " " + (i.source || "")).toLowerCase().includes(q)));
     const ideas = orderedIdeas(pool);
     const unread = ideas.filter(i => !S.read[i.id]);
     const done = Math.min(readToday(), S.goal);
     const chips = ["All", ...(allBooks().length ? ["From books"] : []), ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
     if (!chips.includes(topicFilter)) topicFilter = "All";
+    const subChips = subsOf(topicFilter).filter(s => allIdeas().some(i => i.topic === topicFilter && i.sub === s));
+    if (subFilter !== "All" && !subChips.includes(subFilter)) subFilter = "All";
     const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
     return [
@@ -621,7 +660,9 @@ ${text}
       briefCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
-        chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; render(); } }, t))),
+        chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; subFilter = "All"; render(); } }, t))),
+      subChips.length ? h("div", { class: "chips sub-row", role: "toolbar", "aria-label": `Filter ${topicFilter} by subtopic` },
+        ["All", ...subChips].map(s => h("button", { class: "chip sub-chip", "aria-pressed": String(subFilter === s), onclick: () => { subFilter = s; render(); } }, s === "All" ? `All ${topicFilter}` : s))) : null,
       ideas.length ? h("div", { class: "cards" }, ideas.map(i => card(i)))
         : h("div", { class: "empty" }, q ? `No ideas match “${query.trim()}”.` : "No ideas in this topic yet. Extract some from an article on the Extract tab.")
     ];
@@ -670,6 +711,7 @@ ${text}
         title: x.title.trim().slice(0, 120),
         body: x.body.trim().slice(0, 700),
         topic: TOPICS.includes(x.topic) ? x.topic : "Learning",
+        sub: validSub(TOPICS.includes(x.topic) ? x.topic : "Learning", x.sub),
         source: "From · " + (draft.title.trim() || "Pasted text"),
         mine: true, added: today()
       }));
@@ -803,14 +845,17 @@ Otherwise reply with only one JSON object:
   "category": "<the best fit from: ${TOPICS.join(", ")}>",
   "oneLiner": "<the book's core message in one sentence, at most 25 words>",
   "overview": "<120-160 words: what the book argues, how, and why it matters>",
-  "ideas": [ { "title": "<a claim, at most 10 words>", "body": "<80-120 words in plain language, with one concrete example or a way to apply it>" } ],
+  "ideas": [ { "title": "<a claim, at most 10 words>", "body": "<80-120 words in plain language, with one concrete example or a way to apply it>", "sub": "<the best subtopic for this idea within the book's category, from the list below, or empty>" } ],
   "actions": [ "<one specific thing to try this week>" ],
   "whoFor": "<one sentence on who gets the most out of this book>",
   "critique": "<one or two sentences on the book's main limits or common criticisms>"
 }
 Give 6 to 8 ideas in the order the book presents them, and 3 to 5 actions.
 Write entirely in your own words. Do not quote the book except for a few words at a time.
-Aim for 1,000 to 1,200 words in total so it reads in about 5 minutes.`;
+Aim for 1,000 to 1,200 words in total so it reads in about 5 minutes.
+
+Subtopics by category (use them for each idea's "sub"):
+${subtopicGuide()}`;
   }
 
   function suggestPrompt(cat) {
@@ -838,7 +883,7 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
         return;
       }
       const ideas = (Array.isArray(out.ideas) ? out.ideas : []).filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 10)
-        .map(x => ({ title: cleanStr(x.title, 140), body: cleanStr(x.body, 1200) }));
+        .map(x => ({ title: cleanStr(x.title, 140), body: cleanStr(x.body, 1200), sub: cleanStr(x.sub, 60) }));
       if (ideas.length < 3) throw { code: "invalid_json" };
       const cat = bookForm.category !== "auto" ? bookForm.category : (TOPICS.includes(out.category) ? out.category : "Self-help");
       const book = {
@@ -1436,6 +1481,35 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("div", { class: "row" }, h("button", { class: "btn ghost", onclick: () => { S.installDismissed = true; save(); render(); } }, "Not now")));
   }
 
+  // ---------- two-level topic picker (sign-up and Settings) ----------
+  // Main topics as a grid; for each chosen topic, its subtopics as chips (all on by default).
+  // With opts.news, "Current Affairs" appears too: its switch is the news brief, its subtopics are the news sections.
+  function topicPicker(opts) {
+    const NEWS = "Current Affairs";
+    const mains = [...TOPICS, ...(opts.news ? [NEWS] : [])];
+    const isOn = (t) => t === NEWS ? S.newsOn !== false : opts.isOn(t);
+    const toggle = (t) => { if (t === NEWS) { setNews(S.newsOn === false); render(); } else opts.toggle(t); buzz(8); };
+    const subsFor = (t) => t === NEWS ? NEWS_SECTIONS : subsOf(t);
+    const subIsOn = (t, s) => t === NEWS ? !(S.newsMuted || []).includes(s) : opts.isSubOn(t, s);
+    const toggleSub = (t, s) => {
+      if (t === NEWS) { S.newsMuted = (S.newsMuted || []).includes(s) ? S.newsMuted.filter(x => x !== s) : [...(S.newsMuted || []), s]; S.newsChoiceMade = true; save(); render(); }
+      else opts.toggleSub(t, s);
+    };
+    const chosen = mains.filter(t => isOn(t) && subsFor(t).length);
+    const refine = chosen.length ? h("details", { class: "more refine", open: opts.openRefine ? true : null, ontoggle: (e) => opts.onRefineToggle?.(e.target.open) },
+      h("summary", null, "Fine-tune subtopics" + (opts.openRefine ? "" : " (optional)")),
+      h("div", { class: "refine-list" }, chosen.map(t => {
+        const subs = subsFor(t), onCount = subs.filter(s => subIsOn(t, s)).length;
+        return h("div", { class: "refine-row" },
+          h("div", { class: "refine-head" }, h("b", null, t), h("span", { class: "hint" }, `${onCount} of ${subs.length}`)),
+          h("div", { class: "sub-chips" }, subs.map(s => h("button", { class: "chip sub-chip", "aria-pressed": String(subIsOn(t, s)), onclick: () => { toggleSub(t, s); buzz(6); } }, s))));
+      }))) : null;
+    return [
+      h("div", { class: "topic-grid" }, mains.map(t => h("button", { class: "topic-toggle" + (t === NEWS ? " news-topic" : ""), "aria-pressed": String(isOn(t)), onclick: () => toggle(t) }, t, isOn(t) ? icon("check") : null))),
+      refine
+    ];
+  }
+
   // ---------- settings ----------
   function viewSettings() {
     const seg = (opts, cur, set) => h("div", { class: "seg", role: "group" }, opts.map(([v, label]) => h("button", { "aria-pressed": String(cur === v), onclick: () => { set(v); save(); applyTheme(); render(); } }, label)));
@@ -1458,10 +1532,15 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         seg([[3, "3 ideas"], [5, "5 ideas"], [10, "10 ideas"]], S.goal, v => S.goal = v)),
       h("section", { class: "group" },
         h("h3", null, "Your interests"),
-        h("span", { class: "hint" }, "Ideas from these topics come first in your feed."),
-        h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(S.interests.includes(t)), onclick: () => {
-          S.interests = S.interests.includes(t) ? S.interests.filter(x => x !== t) : [...S.interests, t]; save(); render();
-        } }, t, S.interests.includes(t) ? icon("check") : null)))),
+        h("span", { class: "hint" }, "Ideas from these topics come first in your feed. Fine-tune each one with its subtopics."),
+        topicPicker({
+          isOn: (t) => S.interests.includes(t),
+          toggle: (t) => { S.interests = S.interests.includes(t) ? S.interests.filter(x => x !== t) : [...S.interests, t]; save(); render(); },
+          isSubOn: (t, s) => subOn(t, s),
+          toggleSub: (t, s) => { const k = subKey(t, s); S.subMuted = (S.subMuted || []).includes(k) ? S.subMuted.filter(x => x !== k) : [...(S.subMuted || []), k]; save(); render(); },
+          news: !IN_CLAUDE && !!BETA_SERVER,
+          openRefine: true
+        })),
       h("section", { class: "group" },
         h("h3", null, "Categories"),
         h("span", { class: "hint" }, "Add your own topics, like Stoicism or Real estate. They show up in the feed, for book suggestions and when Claude sorts ideas."),
@@ -1482,14 +1561,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("input", { type: "checkbox", id: "newsOn", checked: S.newsOn !== false, onchange: (e) => { setNews(e.target.checked); render(); } }),
           h("span", null, "Show the daily news brief", h("br"), h("span", { class: "hint" }, "6 top stories each morning as 30-second reads, with links to the full articles."))),
         S.newsOn === false ? null : [
-          h("span", { class: "hint", style: "font-weight:500" }, "Sections"),
-          h("div", { class: "topic-grid" }, NEWS_SECTIONS.map(sec => {
-            const on = !(S.newsMuted || []).includes(sec);
-            return h("button", { class: "topic-toggle", "aria-pressed": String(on), onclick: () => {
-              S.newsMuted = on ? [...S.newsMuted, sec] : S.newsMuted.filter(x => x !== sec);
-              S.newsChoiceMade = true; save(); render();
-            } }, sec, on ? icon("check") : null);
-          })),
+          h("span", { class: "hint" }, `Sections: ${NEWS_SECTIONS.filter(s => !(S.newsMuted || []).includes(s)).join(", ") || "none"}. Change them under Your interests → Current Affairs.`),
           h("span", { class: "hint", style: "font-weight:500" }, "Where news appears when you tap Start reading"),
           h("div", { class: "seg", role: "group", "aria-label": "Where news appears" },
             [["first", "First"], ["mixed", "Mixed in"], ["card", "Card only"]].map(([v, l]) =>
@@ -1571,10 +1643,11 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   // ---------- onboarding ----------
   function showOnboarding() {
     let step = 0; const picks = new Set(S.interests); let goal = S.goal; let wantNews = S.newsOn !== false;
+    const mutedSubs = new Set(S.subMuted || []); let refineOpen = false;
     const root = h("div", { class: "onboard", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to Kernel" });
     const inner = h("div", { class: "onboard-inner" });
     root.append(inner);
-    const finish = () => { S.interests = [...picks]; S.goal = goal; S.onboarded = true; if (!IN_CLAUDE && BETA_SERVER) setNews(wantNews); save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
+    const finish = () => { S.interests = [...picks]; S.subMuted = [...mutedSubs].filter(k => picks.has(k.split("›")[0])); S.goal = goal; S.onboarded = true; if (!IN_CLAUDE && BETA_SERVER) setNews(wantNews); save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
     function draw() {
       const hasNewsStep = !IN_CLAUDE && !!BETA_SERVER;
       const steps = hasNewsStep ? [0, 1, 2, 3] : [0, 1, 2];
@@ -1587,7 +1660,13 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       else if (step === 1) inner.replaceChildren(dots,
         h("h1", null, "What do you want to get better at?"),
         h("p", { class: "lede" }, "Pick a few. You'll see these first, and you can change them any time."),
-        h("div", { class: "topic-grid" }, TOPICS.map(t => h("button", { class: "topic-toggle", "aria-pressed": String(picks.has(t)), onclick: () => { picks.has(t) ? picks.delete(t) : picks.add(t); buzz(8); draw(); } }, t, picks.has(t) ? icon("check") : null))),
+        ...topicPicker({
+          isOn: (t) => picks.has(t),
+          toggle: (t) => { picks.has(t) ? picks.delete(t) : picks.add(t); draw(); },
+          isSubOn: (t, s) => !mutedSubs.has(subKey(t, s)),
+          toggleSub: (t, s) => { const k = subKey(t, s); mutedSubs.has(k) ? mutedSubs.delete(k) : mutedSubs.add(k); draw(); },
+          news: false, openRefine: refineOpen, onRefineToggle: (o) => { refineOpen = o; }
+        }),
         h("button", { class: "btn block", onclick: () => { step = 2; draw(); } }, picks.size ? `Continue with ${picks.size}` : "Skip for now"));
       else if (step === 2) {
         const sample = allBriefStories().slice(0, 3).map(s => [s.topic, s.title]);

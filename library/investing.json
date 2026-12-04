@@ -8,12 +8,36 @@
     "oneLiner": "Treat stocks as part-ownership of real businesses, buy only with a margin of safety, and never let market moods make your decisions.",
     "overview": "Benjamin Graham, the teacher of Warren Buffett, wrote this guide for ordinary people who want to invest sensibly rather than gamble. He draws a hard line between investing, which protects your capital and seeks a reasonable return after careful analysis, and speculation, which bets on price movements. He describes two paths: the defensive investor, who wants safety and little effort, and the enterprising investor, who will put in real work to earn a little more. Across both, the message is the same. The market is a moody partner you can use but should never obey, your own emotions are the biggest risk, and the price you pay decides whether a good company is also a good investment.",
     "ideas": [
-      { "title": "Investing and speculating are different activities", "body": "Graham defines an investment as something that, after thorough analysis, promises safety of principal and an adequate return. Anything else is speculation. Speculating isn't wrong in itself, but doing it while believing you're investing is how people get hurt. If you want to take a punt on a hot stock, keep it in a small, separate account, and never mix that money with the funds you need for retirement or your home." },
-      { "title": "Mr. Market offers prices, not instructions", "body": "Imagine a business partner who turns up every day offering to buy your share or sell you his, at a price that swings with his mood. Some days he's euphoric, other days he's despairing. You're free to ignore him, or to trade with him when his price is foolish. Market prices work the same way. A falling price is not news that your business got worse; it may simply be an opportunity." },
-      { "title": "Buy with a margin of safety", "body": "The central idea of the book is to pay clearly less than a business is worth, so that errors in your estimates, bad luck or a weak economy don't ruin you. An engineer builds a bridge for far heavier loads than it will carry; an investor should do the same with price. If you think a company is worth $50 a share, a margin of safety means buying near $30 or $35, not $48." },
-      { "title": "The defensive investor keeps it simple", "body": "If you don't want to spend hours on research, Graham's advice is to split money between high-quality bonds and a broad spread of large, financially strong companies with long dividend records, and to rebalance regularly. Keep stocks between 25% and 75% of the portfolio, with around half each as a default. Today an index fund does much of this job cheaply. The key is a fixed policy you stick to, not cleverness." },
-      { "title": "The enterprising investor must do real work", "body": "Trying to beat the market takes time, skill and temperament. Graham warns enterprising investors away from new issues, fashionable growth stories and trading on tips. Instead he points to unpopular large companies, bargain issues trading below the value of their net current assets, and special situations. Even then, the extra return is modest, so only take this path if you enjoy the work and can stay calm when you're wrong." },
-      { "title": "Your temperament matters more than your IQ", "body": "Graham argues that the investor's chief problem, and worst enemy, is likely to be himself. People buy after prices have risen and sell after they've fallen, because it feels safe to follow the crowd. Set rules in calm times: how much you'll hold in stocks, when you'll rebalance, what you'll never buy. Writing them down makes it far easier to keep them when the market is screaming at you." }
+      {
+        "title": "Investing and speculating are different activities",
+        "body": "Graham defines an investment as something that, after thorough analysis, promises safety of principal and an adequate return. Anything else is speculation. Speculating isn't wrong in itself, but doing it while believing you're investing is how people get hurt. If you want to take a punt on a hot stock, keep it in a small, separate account, and never mix that money with the funds you need for retirement or your home.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Mr. Market offers prices, not instructions",
+        "body": "Imagine a business partner who turns up every day offering to buy your share or sell you his, at a price that swings with his mood. Some days he's euphoric, other days he's despairing. You're free to ignore him, or to trade with him when his price is foolish. Market prices work the same way. A falling price is not news that your business got worse; it may simply be an opportunity.",
+        "sub": "Markets & economy"
+      },
+      {
+        "title": "Buy with a margin of safety",
+        "body": "The central idea of the book is to pay clearly less than a business is worth, so that errors in your estimates, bad luck or a weak economy don't ruin you. An engineer builds a bridge for far heavier loads than it will carry; an investor should do the same with price. If you think a company is worth $50 a share, a margin of safety means buying near $30 or $35, not $48.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "The defensive investor keeps it simple",
+        "body": "If you don't want to spend hours on research, Graham's advice is to split money between high-quality bonds and a broad spread of large, financially strong companies with long dividend records, and to rebalance regularly. Keep stocks between 25% and 75% of the portfolio, with around half each as a default. Today an index fund does much of this job cheaply. The key is a fixed policy you stick to, not cleverness.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "The enterprising investor must do real work",
+        "body": "Trying to beat the market takes time, skill and temperament. Graham warns enterprising investors away from new issues, fashionable growth stories and trading on tips. Instead he points to unpopular large companies, bargain issues trading below the value of their net current assets, and special situations. Even then, the extra return is modest, so only take this path if you enjoy the work and can stay calm when you're wrong.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Your temperament matters more than your IQ",
+        "body": "Graham argues that the investor's chief problem, and worst enemy, is likely to be himself. People buy after prices have risen and sell after they've fallen, because it feels safe to follow the crowd. Set rules in calm times: how much you'll hold in stocks, when you'll rebalance, what you'll never buy. Writing them down makes it far easier to keep them when the market is screaming at you.",
+        "sub": "Money mindset"
+      }
     ],
     "actions": [
       "Write a one-page investment policy: your stock and bond mix, how often you rebalance, and what you won't buy.",
@@ -26,64 +50,158 @@
     "chapters": {
       "edition": "Fourth revised edition (1973), also published with commentary by Jason Zweig (2003)",
       "list": [
-        { "label": "Introduction", "title": "What This Book Expects to Accomplish", "gist": "Who the book is for and the difference between investing and speculating." },
-        { "label": "Chapter 1", "title": "Investment versus Speculation: Results to Be Expected by the Intelligent Investor", "gist": "Defines investing and sets realistic expectations for returns." },
-        { "label": "Chapter 2", "title": "The Investor and Inflation", "gist": "How inflation affects stocks and bonds, and why neither is a perfect hedge." },
-        { "label": "Chapter 3", "title": "A Century of Stock-Market History", "gist": "Long-run market history and how to judge whether prices are high." },
-        { "label": "Chapter 4", "title": "General Portfolio Policy: The Defensive Investor", "gist": "The basic stock and bond split for the hands-off investor." },
-        { "label": "Chapter 5", "title": "The Defensive Investor and Common Stocks", "gist": "Rules for choosing stocks safely, including dollar-cost averaging." },
-        { "label": "Chapter 6", "title": "Portfolio Policy for the Enterprising Investor: Negative Approach", "gist": "What active investors should avoid, such as new issues and junk bonds." },
-        { "label": "Chapter 7", "title": "Portfolio Policy for the Enterprising Investor: The Positive Side", "gist": "Where active investors can find opportunities, like neglected and bargain stocks." },
-        { "label": "Chapter 8", "title": "The Investor and Market Fluctuations", "gist": "Mr. Market, and how to use price swings instead of fearing them." },
-        { "label": "Chapter 9", "title": "Investing in Investment Funds", "gist": "How to choose funds and why past performance misleads." },
-        { "label": "Chapter 10", "title": "The Investor and His Advisers", "gist": "How to pick and work with brokers and financial advisers." },
-        { "label": "Chapter 11", "title": "Security Analysis for the Lay Investor: General Approach", "gist": "The basics of valuing bonds and stocks." },
-        { "label": "Chapter 12", "title": "Things to Consider About Per-Share Earnings", "gist": "Why reported earnings can mislead and how to average them." },
-        { "label": "Chapter 13", "title": "A Comparison of Four Listed Companies", "gist": "A worked comparison showing analysis in practice." },
-        { "label": "Chapter 14", "title": "Stock Selection for the Defensive Investor", "gist": "Seven quantitative tests for safe stock picks." },
-        { "label": "Chapter 15", "title": "Stock Selection for the Enterprising Investor", "gist": "Screens for bargains, including net-current-asset stocks." },
-        { "label": "Chapter 16", "title": "Convertible Issues and Warrants", "gist": "Why convertibles and warrants usually favor the issuer." },
-        { "label": "Chapter 17", "title": "Four Extremely Instructive Case Histories", "gist": "Cautionary tales of overvaluation and financial engineering." },
-        { "label": "Chapter 18", "title": "A Comparison of Eight Pairs of Companies", "gist": "Side-by-side pairs showing how price and quality interact." },
-        { "label": "Chapter 19", "title": "Shareholders and Managements: Dividend Policy", "gist": "How shareholders should judge management and dividends." },
-        { "label": "Chapter 20", "title": "\"Margin of Safety\" as the Central Concept of Investment", "gist": "The book's core principle, summed up." },
-        { "label": "Postscript", "title": "Postscript", "gist": "A closing story about concentration, luck and sound principles." }
+        {
+          "label": "Introduction",
+          "title": "What This Book Expects to Accomplish",
+          "gist": "Who the book is for and the difference between investing and speculating."
+        },
+        {
+          "label": "Chapter 1",
+          "title": "Investment versus Speculation: Results to Be Expected by the Intelligent Investor",
+          "gist": "Defines investing and sets realistic expectations for returns."
+        },
+        {
+          "label": "Chapter 2",
+          "title": "The Investor and Inflation",
+          "gist": "How inflation affects stocks and bonds, and why neither is a perfect hedge."
+        },
+        {
+          "label": "Chapter 3",
+          "title": "A Century of Stock-Market History",
+          "gist": "Long-run market history and how to judge whether prices are high."
+        },
+        {
+          "label": "Chapter 4",
+          "title": "General Portfolio Policy: The Defensive Investor",
+          "gist": "The basic stock and bond split for the hands-off investor."
+        },
+        {
+          "label": "Chapter 5",
+          "title": "The Defensive Investor and Common Stocks",
+          "gist": "Rules for choosing stocks safely, including dollar-cost averaging."
+        },
+        {
+          "label": "Chapter 6",
+          "title": "Portfolio Policy for the Enterprising Investor: Negative Approach",
+          "gist": "What active investors should avoid, such as new issues and junk bonds."
+        },
+        {
+          "label": "Chapter 7",
+          "title": "Portfolio Policy for the Enterprising Investor: The Positive Side",
+          "gist": "Where active investors can find opportunities, like neglected and bargain stocks."
+        },
+        {
+          "label": "Chapter 8",
+          "title": "The Investor and Market Fluctuations",
+          "gist": "Mr. Market, and how to use price swings instead of fearing them."
+        },
+        {
+          "label": "Chapter 9",
+          "title": "Investing in Investment Funds",
+          "gist": "How to choose funds and why past performance misleads."
+        },
+        {
+          "label": "Chapter 10",
+          "title": "The Investor and His Advisers",
+          "gist": "How to pick and work with brokers and financial advisers."
+        },
+        {
+          "label": "Chapter 11",
+          "title": "Security Analysis for the Lay Investor: General Approach",
+          "gist": "The basics of valuing bonds and stocks."
+        },
+        {
+          "label": "Chapter 12",
+          "title": "Things to Consider About Per-Share Earnings",
+          "gist": "Why reported earnings can mislead and how to average them."
+        },
+        {
+          "label": "Chapter 13",
+          "title": "A Comparison of Four Listed Companies",
+          "gist": "A worked comparison showing analysis in practice."
+        },
+        {
+          "label": "Chapter 14",
+          "title": "Stock Selection for the Defensive Investor",
+          "gist": "Seven quantitative tests for safe stock picks."
+        },
+        {
+          "label": "Chapter 15",
+          "title": "Stock Selection for the Enterprising Investor",
+          "gist": "Screens for bargains, including net-current-asset stocks."
+        },
+        {
+          "label": "Chapter 16",
+          "title": "Convertible Issues and Warrants",
+          "gist": "Why convertibles and warrants usually favor the issuer."
+        },
+        {
+          "label": "Chapter 17",
+          "title": "Four Extremely Instructive Case Histories",
+          "gist": "Cautionary tales of overvaluation and financial engineering."
+        },
+        {
+          "label": "Chapter 18",
+          "title": "A Comparison of Eight Pairs of Companies",
+          "gist": "Side-by-side pairs showing how price and quality interact."
+        },
+        {
+          "label": "Chapter 19",
+          "title": "Shareholders and Managements: Dividend Policy",
+          "gist": "How shareholders should judge management and dividends."
+        },
+        {
+          "label": "Chapter 20",
+          "title": "\"Margin of Safety\" as the Central Concept of Investment",
+          "gist": "The book's core principle, summed up."
+        },
+        {
+          "label": "Postscript",
+          "title": "Postscript",
+          "gist": "A closing story about concentration, luck and sound principles."
+        }
       ]
     },
     "chapterSums": {
-      "1": { "quick": {
-        "summary": "Graham opens by drawing a firm line between investing and speculating. An investment, in his definition, is an operation that after thorough analysis promises safety of principal and an adequate return. Everything else is speculation. He doesn't condemn speculation outright, but he insists you should know which one you're doing, never risk more than you can afford to lose, and keep speculative money separate from your real portfolio. He then sets out what each type of investor can reasonably expect. The defensive investor, who wants safety and freedom from bother, should aim for a solid but unspectacular return from a mix of high-grade bonds and leading stocks. The enterprising investor, willing to put in serious time, may do somewhat better, but Graham is clear that the extra gain is modest and the effort large. He warns that many people who try to beat the market end up doing worse than if they had stayed passive, mostly because of emotional mistakes and chasing what has recently gone up.",
-        "keyPoints": [
-          "Investing means analysis, safety of principal and an adequate return; everything else is speculation.",
-          "Keep any speculation small and in a separate account.",
-          "Defensive investors should expect steady, unspectacular results.",
-          "Enterprising investors may earn a little more, at a high cost in time and discipline."
-        ],
-        "takeaway": "Decide which kind of investor you are, then set expectations and rules to match.",
-        "at": "2026-12-02"
-      } },
-      "8": { "quick": {
-        "summary": "This is the chapter that introduces Mr. Market, one of the most famous ideas in investing. Graham asks you to imagine owning a share of a private business with a partner who, every day, offers to buy you out or sell you more of his share. His prices swing wildly with his mood: wildly optimistic one day, gloomy the next. You don't have to trade with him. You can ignore him, buy from him when he's depressed, or sell to him when he's euphoric. The stock market behaves just like this partner. Graham's point is that price movements give the investor opportunities, not instructions. A drop in a stock's price says nothing by itself about the value of the business. He suggests a disciplined approach to the stock and bond mix, rebalancing as prices move, rather than trying to forecast the market's direction. And he reminds readers that the real investor is never forced to sell, so short-term quotations should matter far less than the business's long-term earnings and financial strength.",
-        "keyPoints": [
-          "Mr. Market offers daily prices driven by mood, not by value.",
-          "Use his extremes; don't take orders from them.",
-          "A falling price is not proof of a worse business.",
-          "Rebalance on a schedule rather than forecasting the market."
-        ],
-        "takeaway": "When prices swing, ask what the business is worth, not what the crowd is feeling.",
-        "at": "2026-12-02"
-      } },
-      "20": { "quick": {
-        "summary": "Graham closes the main part of the book by naming its central idea in three words: margin of safety. The concept is to buy securities at prices well below a sober estimate of their value, so that mistakes, bad luck or an average economy don't lead to serious losses. For bonds, the margin shows up as earnings that comfortably cover interest payments over many years. For stocks, it appears as an earnings yield well above the bond rate, or as a price below the value of the company's assets. Graham stresses that the margin of safety doesn't guarantee you'll never lose; it makes losses less likely and smaller, especially across a diversified group of holdings. He argues that investing is most intelligent when it is most businesslike: treat a stock as part of a real business, rely on facts and your own reasoning rather than the crowd, don't operate unless the reward clearly outweighs the risk, and have the courage to act on sound conclusions even when others disagree.",
-        "keyPoints": [
-          "Margin of safety means paying well below a careful estimate of value.",
-          "It protects against errors, bad luck and ordinary downturns.",
-          "Diversification and a margin of safety work together.",
-          "Invest in a businesslike way: facts, reasoning and courage over crowd opinion."
-        ],
-        "takeaway": "Before any purchase, ask how wrong you could be and still not lose much.",
-        "at": "2026-12-02"
-      } }
+      "1": {
+        "quick": {
+          "summary": "Graham opens by drawing a firm line between investing and speculating. An investment, in his definition, is an operation that after thorough analysis promises safety of principal and an adequate return. Everything else is speculation. He doesn't condemn speculation outright, but he insists you should know which one you're doing, never risk more than you can afford to lose, and keep speculative money separate from your real portfolio. He then sets out what each type of investor can reasonably expect. The defensive investor, who wants safety and freedom from bother, should aim for a solid but unspectacular return from a mix of high-grade bonds and leading stocks. The enterprising investor, willing to put in serious time, may do somewhat better, but Graham is clear that the extra gain is modest and the effort large. He warns that many people who try to beat the market end up doing worse than if they had stayed passive, mostly because of emotional mistakes and chasing what has recently gone up.",
+          "keyPoints": [
+            "Investing means analysis, safety of principal and an adequate return; everything else is speculation.",
+            "Keep any speculation small and in a separate account.",
+            "Defensive investors should expect steady, unspectacular results.",
+            "Enterprising investors may earn a little more, at a high cost in time and discipline."
+          ],
+          "takeaway": "Decide which kind of investor you are, then set expectations and rules to match.",
+          "at": "2026-12-02"
+        }
+      },
+      "8": {
+        "quick": {
+          "summary": "This is the chapter that introduces Mr. Market, one of the most famous ideas in investing. Graham asks you to imagine owning a share of a private business with a partner who, every day, offers to buy you out or sell you more of his share. His prices swing wildly with his mood: wildly optimistic one day, gloomy the next. You don't have to trade with him. You can ignore him, buy from him when he's depressed, or sell to him when he's euphoric. The stock market behaves just like this partner. Graham's point is that price movements give the investor opportunities, not instructions. A drop in a stock's price says nothing by itself about the value of the business. He suggests a disciplined approach to the stock and bond mix, rebalancing as prices move, rather than trying to forecast the market's direction. And he reminds readers that the real investor is never forced to sell, so short-term quotations should matter far less than the business's long-term earnings and financial strength.",
+          "keyPoints": [
+            "Mr. Market offers daily prices driven by mood, not by value.",
+            "Use his extremes; don't take orders from them.",
+            "A falling price is not proof of a worse business.",
+            "Rebalance on a schedule rather than forecasting the market."
+          ],
+          "takeaway": "When prices swing, ask what the business is worth, not what the crowd is feeling.",
+          "at": "2026-12-02"
+        }
+      },
+      "20": {
+        "quick": {
+          "summary": "Graham closes the main part of the book by naming its central idea in three words: margin of safety. The concept is to buy securities at prices well below a sober estimate of their value, so that mistakes, bad luck or an average economy don't lead to serious losses. For bonds, the margin shows up as earnings that comfortably cover interest payments over many years. For stocks, it appears as an earnings yield well above the bond rate, or as a price below the value of the company's assets. Graham stresses that the margin of safety doesn't guarantee you'll never lose; it makes losses less likely and smaller, especially across a diversified group of holdings. He argues that investing is most intelligent when it is most businesslike: treat a stock as part of a real business, rely on facts and your own reasoning rather than the crowd, don't operate unless the reward clearly outweighs the risk, and have the courage to act on sound conclusions even when others disagree.",
+          "keyPoints": [
+            "Margin of safety means paying well below a careful estimate of value.",
+            "It protects against errors, bad luck and ordinary downturns.",
+            "Diversification and a margin of safety work together.",
+            "Invest in a businesslike way: facts, reasoning and courage over crowd opinion."
+          ],
+          "takeaway": "Before any purchase, ask how wrong you could be and still not lose much.",
+          "at": "2026-12-02"
+        }
+      }
     }
   },
   {
@@ -95,12 +213,36 @@
     "oneLiner": "Doing well with money depends more on how you behave than on what you know.",
     "overview": "Morgan Housel argues that financial success is less about intelligence or technical knowledge and more about behavior, which is hard to teach even to very smart people. Through a series of short stories, he shows how our personal history shapes how we see risk, why luck and risk are two sides of the same coin, and why staying in the game matters more than brilliant moves. He makes the case that compounding is the quiet engine of wealth, that saving is valuable even without a goal, and that the real reward of money is control over your time. The book is less a set of rules than a way of thinking about money calmly and realistically.",
     "ideas": [
-      { "title": "Your experiences shape your view of money", "body": "Someone who grew up during high inflation sees risk differently from someone who came of age in a booming stock market. Neither is crazy; each is reasoning from their own small slice of history. Before judging other people's money decisions, or your own, ask what experiences sit behind them. It also helps to read widely about periods you didn't live through, so your sense of what's normal isn't based on a single decade." },
-      { "title": "Luck and risk are siblings", "body": "Every outcome is shaped by forces outside any one person's control. A successful investor may have been lucky; someone who failed may have made sensible choices that went wrong. Be careful about copying individual success stories or blaming yourself too much for setbacks. Focus instead on broad patterns that work across many people, and make decisions you'd still be happy with if luck went against you." },
-      { "title": "Compounding rewards patience above everything", "body": "Most of Warren Buffett's fortune was built after his fiftieth birthday, simply because he kept investing for so long. Returns that look ordinary become extraordinary when they're left alone for decades. The hardest part isn't earning high returns; it's earning decent returns you can stick with without being shaken out. Choose an approach you can maintain through bad years, because time in the market does the heavy lifting." },
-      { "title": "Getting wealthy and staying wealthy are different skills", "body": "Getting money requires taking risks and being optimistic. Keeping it requires humility, frugality and a fear that what you've built could be taken away. Housel says the most important thing is to survive: avoid debt you can't handle, avoid bets that could wipe you out, and keep a buffer of cash. If you can stay in the game long enough, compounding has a chance to work." },
-      { "title": "Wealth is what you don't see", "body": "Expensive cars and big houses show what someone has spent, not what they own. Real wealth is the money that wasn't spent, sitting quietly in savings and investments. Saving more is usually easier to control than earning more or finding higher returns. Try to save without a specific goal in mind; that money buys flexibility for surprises and opportunities you can't predict." },
-      { "title": "The best use of money is control over your time", "body": "Housel argues that the deepest dividend money pays is the ability to do what you want, when you want, with whom you want. A cash cushion lets you leave a bad job, wait out a downturn or take time with family. When deciding between a bigger lifestyle and more savings, picture what extra freedom each choice would buy you a few years from now." }
+      {
+        "title": "Your experiences shape your view of money",
+        "body": "Someone who grew up during high inflation sees risk differently from someone who came of age in a booming stock market. Neither is crazy; each is reasoning from their own small slice of history. Before judging other people's money decisions, or your own, ask what experiences sit behind them. It also helps to read widely about periods you didn't live through, so your sense of what's normal isn't based on a single decade.",
+        "sub": "Money mindset"
+      },
+      {
+        "title": "Luck and risk are siblings",
+        "body": "Every outcome is shaped by forces outside any one person's control. A successful investor may have been lucky; someone who failed may have made sensible choices that went wrong. Be careful about copying individual success stories or blaming yourself too much for setbacks. Focus instead on broad patterns that work across many people, and make decisions you'd still be happy with if luck went against you.",
+        "sub": "Money mindset"
+      },
+      {
+        "title": "Compounding rewards patience above everything",
+        "body": "Most of Warren Buffett's fortune was built after his fiftieth birthday, simply because he kept investing for so long. Returns that look ordinary become extraordinary when they're left alone for decades. The hardest part isn't earning high returns; it's earning decent returns you can stick with without being shaken out. Choose an approach you can maintain through bad years, because time in the market does the heavy lifting.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Getting wealthy and staying wealthy are different skills",
+        "body": "Getting money requires taking risks and being optimistic. Keeping it requires humility, frugality and a fear that what you've built could be taken away. Housel says the most important thing is to survive: avoid debt you can't handle, avoid bets that could wipe you out, and keep a buffer of cash. If you can stay in the game long enough, compounding has a chance to work.",
+        "sub": "Money mindset"
+      },
+      {
+        "title": "Wealth is what you don't see",
+        "body": "Expensive cars and big houses show what someone has spent, not what they own. Real wealth is the money that wasn't spent, sitting quietly in savings and investments. Saving more is usually easier to control than earning more or finding higher returns. Try to save without a specific goal in mind; that money buys flexibility for surprises and opportunities you can't predict.",
+        "sub": "Personal finance"
+      },
+      {
+        "title": "The best use of money is control over your time",
+        "body": "Housel argues that the deepest dividend money pays is the ability to do what you want, when you want, with whom you want. A cash cushion lets you leave a bad job, wait out a downturn or take time with family. When deciding between a bigger lifestyle and more savings, picture what extra freedom each choice would buy you a few years from now.",
+        "sub": "Money mindset"
+      }
     ],
     "actions": [
       "Set up an automatic transfer to savings on payday, even a small one, with no specific goal attached.",
@@ -120,12 +262,36 @@
     "oneLiner": "Short-term prices are close to unpredictable, so most people do best with low-cost, broadly diversified index funds.",
     "overview": "Burton Malkiel, an economist at Princeton, argues that stock prices move in ways that are very hard to predict, and that a blindfolded monkey throwing darts at the stock pages could do about as well as many professionals. He reviews the history of speculative bubbles, examines chart reading and stock picking, and shows that most actively managed funds fail to beat the market after fees. His practical conclusion is that ordinary investors should buy broad, low-cost index funds, diversify across asset classes, adjust their mix to their age and goals, and hold on. Later editions cover newer ideas like behavioral finance and smart-beta funds.",
     "ideas": [
-      { "title": "Prices move close to randomly in the short run", "body": "New information arrives unpredictably, and markets absorb it quickly, so tomorrow's price change is hard to forecast from today's. That doesn't mean markets are perfect, but it does mean consistent outsmarting is rare. Before acting on a prediction, ask what you know that millions of other investors don't. If you can't answer clearly, you're probably guessing." },
-      { "title": "Bubbles repeat because people repeat", "body": "From Dutch tulip bulbs to dot-com stocks, Malkiel shows that crowds regularly pay absurd prices on the belief that someone else will pay more. Each bubble has a new story, but the psychology is the same. When everyone you know is talking about an investment that only goes up, treat that as a warning sign rather than an invitation." },
-      { "title": "Most professionals don't beat the index", "body": "Year after year, the majority of actively managed funds underperform a simple index fund after fees, and last year's winners rarely stay on top. Costs compound just like returns, in the wrong direction. Check what you pay in fund fees and adviser fees; cutting those is one of the few improvements you can guarantee." },
-      { "title": "Diversify across assets, not just stocks", "body": "Malkiel recommends spreading money across domestic and international shares, bonds, property and cash. Different assets do well at different times, which smooths the ride and makes it easier to stay invested. You don't need many products to achieve this; a handful of broad index funds can cover the world." },
-      { "title": "Match your mix to your stage of life", "body": "Your capacity to take risk depends on your age, income stability and how soon you need the money. A young worker can hold mostly shares because there's time to recover from crashes; someone close to retirement needs more bonds and cash. Revisit your allocation every few years and after big life changes, rather than reacting to headlines." },
-      { "title": "Invest regularly and rebalance", "body": "Putting in a fixed amount every month, known as dollar-cost averaging, takes the guesswork out of timing and means you buy more when prices are low. Once a year, rebalance back to your target mix. This forces you to sell some of what has risen and buy what has fallen, the opposite of what emotions suggest." }
+      {
+        "title": "Prices move close to randomly in the short run",
+        "body": "New information arrives unpredictably, and markets absorb it quickly, so tomorrow's price change is hard to forecast from today's. That doesn't mean markets are perfect, but it does mean consistent outsmarting is rare. Before acting on a prediction, ask what you know that millions of other investors don't. If you can't answer clearly, you're probably guessing.",
+        "sub": "Markets & economy"
+      },
+      {
+        "title": "Bubbles repeat because people repeat",
+        "body": "From Dutch tulip bulbs to dot-com stocks, Malkiel shows that crowds regularly pay absurd prices on the belief that someone else will pay more. Each bubble has a new story, but the psychology is the same. When everyone you know is talking about an investment that only goes up, treat that as a warning sign rather than an invitation.",
+        "sub": "Markets & economy"
+      },
+      {
+        "title": "Most professionals don't beat the index",
+        "body": "Year after year, the majority of actively managed funds underperform a simple index fund after fees, and last year's winners rarely stay on top. Costs compound just like returns, in the wrong direction. Check what you pay in fund fees and adviser fees; cutting those is one of the few improvements you can guarantee.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Diversify across assets, not just stocks",
+        "body": "Malkiel recommends spreading money across domestic and international shares, bonds, property and cash. Different assets do well at different times, which smooths the ride and makes it easier to stay invested. You don't need many products to achieve this; a handful of broad index funds can cover the world.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Match your mix to your stage of life",
+        "body": "Your capacity to take risk depends on your age, income stability and how soon you need the money. A young worker can hold mostly shares because there's time to recover from crashes; someone close to retirement needs more bonds and cash. Revisit your allocation every few years and after big life changes, rather than reacting to headlines.",
+        "sub": "Property & retirement"
+      },
+      {
+        "title": "Invest regularly and rebalance",
+        "body": "Putting in a fixed amount every month, known as dollar-cost averaging, takes the guesswork out of timing and means you buy more when prices are low. Once a year, rebalance back to your target mix. This forces you to sell some of what has risen and buy what has fallen, the opposite of what emotions suggest.",
+        "sub": "Investing basics"
+      }
     ],
     "actions": [
       "Look up the yearly fees on every fund you own and note the total cost in dollars.",
@@ -145,12 +311,36 @@
     "oneLiner": "Own the whole market through a low-cost index fund, keep costs tiny, and hold for the long term.",
     "overview": "John Bogle, founder of Vanguard and pioneer of the index fund, makes a simple argument. Investors as a group earn the market's return before costs, so after fees and taxes the average investor must earn less. The surest way to get your fair share is to own the entire market through a low-cost index fund and hold it for decades. He shows how fund fees, trading costs and taxes quietly eat returns, why chasing past performance fails, and why investor behavior often turns good fund returns into poor personal ones. The book is short, repetitive by design, and aimed at anyone who wants a sensible plan they can follow for life.",
     "ideas": [
-      { "title": "Investors as a group can't beat the market", "body": "Every share is owned by someone, so all investors together earn exactly the market return before costs. After fees, the average investor must fall behind. This simple arithmetic is Bogle's whole case. If you can't reliably identify the rare winners in advance, owning the entire market at minimal cost guarantees you'll beat most people who try to outsmart it." },
-      { "title": "Costs are the one thing you control", "body": "A fund that charges 1.5% a year instead of 0.1% can cost you a large share of your final wealth over 40 years, because fees compound against you. Bogle summed it up as: you get what you don't pay for. Compare expense ratios, avoid sales charges and minimize trading, since each of these is a guaranteed drag." },
-      { "title": "Past performance is a poor guide", "body": "Funds that top the charts often fall back toward average, or worse, in later years. Money tends to pour into last year's stars just as their luck runs out. Ignore performance rankings when choosing a fund; focus on cost, breadth and how well the fund tracks its index." },
-      { "title": "Investor behavior destroys returns", "body": "The return a fund earns and the return its investors earn are different, because people buy after rises and sell after falls. Bogle shows that this timing gap can be painful. Automate contributions, avoid checking your balance daily, and decide in advance that you won't sell in a panic." },
-      { "title": "Keep the portfolio simple", "body": "A total-market stock index fund and a bond index fund can do almost everything most people need. Bogle suggested holding roughly your age in bonds as a starting point, adjusting for your own situation. Simplicity makes it easier to understand what you own and to stick with it." },
-      { "title": "Time is your greatest ally", "body": "Compounding needs decades to work its magic, and the stock market's long-run growth comes from business earnings and dividends, not from guessing short-term moves. Start as early as you can, keep investing through downturns and let the years do the work. The plan is boring, and that is its strength." }
+      {
+        "title": "Investors as a group can't beat the market",
+        "body": "Every share is owned by someone, so all investors together earn exactly the market return before costs. After fees, the average investor must fall behind. This simple arithmetic is Bogle's whole case. If you can't reliably identify the rare winners in advance, owning the entire market at minimal cost guarantees you'll beat most people who try to outsmart it.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Costs are the one thing you control",
+        "body": "A fund that charges 1.5% a year instead of 0.1% can cost you a large share of your final wealth over 40 years, because fees compound against you. Bogle summed it up as: you get what you don't pay for. Compare expense ratios, avoid sales charges and minimize trading, since each of these is a guaranteed drag.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Past performance is a poor guide",
+        "body": "Funds that top the charts often fall back toward average, or worse, in later years. Money tends to pour into last year's stars just as their luck runs out. Ignore performance rankings when choosing a fund; focus on cost, breadth and how well the fund tracks its index.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Investor behavior destroys returns",
+        "body": "The return a fund earns and the return its investors earn are different, because people buy after rises and sell after falls. Bogle shows that this timing gap can be painful. Automate contributions, avoid checking your balance daily, and decide in advance that you won't sell in a panic.",
+        "sub": "Money mindset"
+      },
+      {
+        "title": "Keep the portfolio simple",
+        "body": "A total-market stock index fund and a bond index fund can do almost everything most people need. Bogle suggested holding roughly your age in bonds as a starting point, adjusting for your own situation. Simplicity makes it easier to understand what you own and to stick with it.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Time is your greatest ally",
+        "body": "Compounding needs decades to work its magic, and the stock market's long-run growth comes from business earnings and dividends, not from guessing short-term moves. Start as early as you can, keep investing through downturns and let the years do the work. The plan is boring, and that is its strength.",
+        "sub": "Investing basics"
+      }
     ],
     "actions": [
       "Compare the expense ratio of your current funds with a broad index fund.",
@@ -170,12 +360,36 @@
     "oneLiner": "Pay yourself first, control spending, make your savings work, and protect them from foolish risks.",
     "overview": "Written as a set of parables set in ancient Babylon, George Clason's book teaches basic personal finance through stories about traders, moneylenders and craftsmen. The central character, Arkad, explains how he became the richest man in the city by keeping a part of everything he earned. The book sets out simple rules, known as the seven cures for a lean purse and the five laws of gold, covering saving, budgeting, investing wisely, protecting capital, owning a home, planning for the future and improving your ability to earn. The style is old-fashioned, but the lessons are timeless and easy to remember.",
     "ideas": [
-      { "title": "A part of all you earn is yours to keep", "body": "Arkad's first rule is to keep at least one tenth of everything you earn before spending anything. Most people pay everyone else first and save what's left, which is often nothing. Treat your savings like a bill you owe yourself, and set it aside on payday. You'll adjust your spending to what remains more easily than you expect." },
-      { "title": "Control your expenses", "body": "What we call necessary expenses tend to grow to match our income. Clason suggests listing what you spend and separating true needs from desires that can wait. Budgeting isn't about denying yourself; it's about choosing what really matters so your money supports the life you want, rather than disappearing into small habits." },
-      { "title": "Make your savings work for you", "body": "Saved money should be put to work so that it earns more money, and those earnings should also be reinvested. In Babylon this meant lending or investing in trade; today it might mean diversified funds. The aim is to build a stream of income that grows on its own, eventually supporting you without your daily labor." },
-      { "title": "Guard your treasure from loss", "body": "The book's characters lose money by trusting smooth talkers and investing in things they don't understand. Clason's advice is to put money only where the principal is safe, and to seek advice from people experienced in handling money. If a promised return sounds too good, or comes from someone who has nothing to lose, walk away." },
-      { "title": "Own your home and plan for the future", "body": "Clason encourages readers to own their dwelling, reducing a major ongoing cost, and to make provisions for old age and for their family. Planning ahead turns the uncertain future into something you can prepare for. Think of insurance, retirement savings and a plan for dependents as part of building wealth, not as optional extras." },
-      { "title": "Increase your ability to earn", "body": "The final cure is to keep learning and improving your skills, because a more capable person earns more and spots more opportunities. Wealth comes not only from saving but from becoming more valuable to others. Invest in your own knowledge and reputation, and pay your debts promptly so people trust you." }
+      {
+        "title": "A part of all you earn is yours to keep",
+        "body": "Arkad's first rule is to keep at least one tenth of everything you earn before spending anything. Most people pay everyone else first and save what's left, which is often nothing. Treat your savings like a bill you owe yourself, and set it aside on payday. You'll adjust your spending to what remains more easily than you expect.",
+        "sub": "Personal finance"
+      },
+      {
+        "title": "Control your expenses",
+        "body": "What we call necessary expenses tend to grow to match our income. Clason suggests listing what you spend and separating true needs from desires that can wait. Budgeting isn't about denying yourself; it's about choosing what really matters so your money supports the life you want, rather than disappearing into small habits.",
+        "sub": "Personal finance"
+      },
+      {
+        "title": "Make your savings work for you",
+        "body": "Saved money should be put to work so that it earns more money, and those earnings should also be reinvested. In Babylon this meant lending or investing in trade; today it might mean diversified funds. The aim is to build a stream of income that grows on its own, eventually supporting you without your daily labor.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Guard your treasure from loss",
+        "body": "The book's characters lose money by trusting smooth talkers and investing in things they don't understand. Clason's advice is to put money only where the principal is safe, and to seek advice from people experienced in handling money. If a promised return sounds too good, or comes from someone who has nothing to lose, walk away.",
+        "sub": "Investing basics"
+      },
+      {
+        "title": "Own your home and plan for the future",
+        "body": "Clason encourages readers to own their dwelling, reducing a major ongoing cost, and to make provisions for old age and for their family. Planning ahead turns the uncertain future into something you can prepare for. Think of insurance, retirement savings and a plan for dependents as part of building wealth, not as optional extras.",
+        "sub": "Property & retirement"
+      },
+      {
+        "title": "Increase your ability to earn",
+        "body": "The final cure is to keep learning and improving your skills, because a more capable person earns more and spots more opportunities. Wealth comes not only from saving but from becoming more valuable to others. Invest in your own knowledge and reputation, and pay your debts promptly so people trust you.",
+        "sub": "Personal finance"
+      }
     ],
     "actions": [
       "Set up an automatic transfer of 10% of your next paycheck into a separate savings account.",
