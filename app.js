@@ -11,6 +11,8 @@
   // Set after deploying /worker (see worker/README.md), e.g. "https://kernel-beta.yourname.workers.dev"
   const BETA_SERVER = "https://kernel-beta.kernel-beta.workers.dev";
   const APP_URL = "https://ankurmarwaha.github.io/kernel/";
+  // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
+  const APP_VERSION = "12 · 6 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -100,7 +102,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
     statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false,
-    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: [], subMuted: [], affinity: {}, affinityDay: null
+    newsOn: true, newsChoiceMade: false, newsPlace: "first", newsMuted: [], subMuted: [], affinity: {}, affinityDay: null, drops: null, deepCache: {}, lastChoice: null
   });
   let S = defaults();
   try {
@@ -159,7 +161,9 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     libLoaded = true; render();
   }
   const allBooks = () => [...S.books, ...LIB];
-  const allIdeas = () => [...S.mine, ...allBooks().flatMap(bookIdeas), ...SAMPLE];
+  // Weekly ideas written by the server (see loadDrops). "New" for 8 days after they arrive.
+  const dropIdeas = () => (S.drops?.ideas || []).map(x => ({ ...x, sub: validSub(x.topic, x.sub), drop: true, isNew: Date.now() - Date.parse(x.week) < 8 * 864e5 }));
+  const allIdeas = () => [...S.mine, ...allBooks().flatMap(bookIdeas), ...dropIdeas(), ...SAMPLE];
   const ideaById = (id) => id.startsWith("news-") ? (S.newsKept?.[id] || briefStories().find(n => n.id === id)) : allIdeas().find(i => i.id === id);
   const isStashed = (id) => Object.values(S.stash).some(list => list.includes(id));
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -205,7 +209,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const t = today();
     // Your topics first; within them, subtopics you switched off drop back towards the general pool.
     const pref = (i) => i.mine ? 0 : !S.interests.includes(i.topic) ? 200 : subOn(i.topic, i.sub) ? 100 : 170;
-    const score = (i) => (S.read[i.id] ? 1000 : 0) + pref(i) + (i.book ? -50 : 0) - affinityBoost(i) + (hash(i.id + t) % 97);
+    const score = (i) => (S.read[i.id] ? 1000 : 0) + pref(i) + (i.book ? -50 : 0) + (i.isNew ? -40 : 0) - affinityBoost(i) + (hash(i.id + t) % 97);
     return [...list].sort((a, b) => score(a) - score(b));
   }
 
@@ -256,6 +260,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     right: '<path d="M9 5l7 7-7 7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     download: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
     thumbUp: '<path d="M7 10v11H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h5.5a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.1 21H7"/>',
     thumbDown: '<path d="M7 14V3H4v11zM7 14l4 7a2 2 0 0 0 3-2l-1-5h5.5a2 2 0 0 0 2-2.4l-1.4-7A2 2 0 0 0 17.1 3H7"/>'
   };
@@ -300,7 +305,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const stashed = isStashed(idea.id);
     let armed = false;
     return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
-      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null),
+      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null, idea.isNew ? h("span", { class: "tag-new" }, "New") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
       idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(idea, 2); } }, `${idea.source} · Read full article ↗`)
@@ -375,6 +380,49 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       ideaId: s.ideaId, ideaReason: s.ideaReason
     }));
   };
+  // Weekly ideas from the server: fetched at most every 6 hours, kept on the phone for offline reading.
+  async function loadDrops() {
+    if (IN_CLAUDE || !BETA_SERVER) return;
+    if (S.drops?.fetchedAt && Date.now() - S.drops.fetchedAt < 6 * 36e5) return;
+    try {
+      const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/drops", { cache: "no-cache" });
+      if (!r.ok) return;
+      const data = await r.json();
+      const ideas = (Array.isArray(data?.ideas) ? data.ideas : []).filter(x => x && /^w\d{8}-\d+$/.test(x.id) && x.title && x.body && TOPICS.includes(x.topic)).slice(0, 700);
+      const before = (S.drops?.ideas || []).length;
+      S.drops = { fetchedAt: Date.now(), ideas };
+      save(); if (ideas.length !== before) render();
+    } catch (e) { /* offline: keep what we have */ }
+  }
+
+  // "Go deeper": a 2-minute explainer, written once on the server and shared by everyone (instant after the first).
+  // Your own ideas need an invite code. Explainers are also kept on this phone.
+  const canGoDeeper = () => !IN_CLAUDE && !!BETA_SERVER;
+  async function fetchDeeper(item, signal) {
+    if (S.deepCache?.[item.id]) return S.deepCache[item.id];
+    const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/deeper", {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", ...(S.inviteCode ? { "X-Kernel-Invite": S.inviteCode } : {}) },
+      body: JSON.stringify({ id: item.id, title: item.title, body: item.body, topic: item.topic, sub: item.sub || "", source: item.source || "" })
+    });
+    let data = null; try { data = await r.json(); } catch (e) {}
+    if (!r.ok || data?.error) throw { code: data?.error?.code || "upstream" };
+    S.deepCache = S.deepCache || {};
+    const keys = Object.keys(S.deepCache); if (keys.length > 80) delete S.deepCache[keys[0]];
+    S.deepCache[item.id] = data; save();
+    return data;
+  }
+  // Ideas related to this one: same book first, then same subtopic, then same topic. Unread first.
+  function relatedTo(item, n = 3) {
+    if (item.kind === "news") { const i = item.ideaId && ideaById(item.ideaId); return i ? [i] : []; }
+    const pool = orderedIdeas(allIdeas()).filter(x => x.id !== item.id);
+    const pick = [];
+    for (const test of [x => item.book && x.book === item.book, x => item.sub && x.topic === item.topic && x.sub === item.sub, x => x.topic === item.topic]) {
+      for (const x of pool) { if (pick.length >= n) break; if (!pick.includes(x) && test(x) && !S.read[x.id]) pick.push(x); }
+    }
+    return pick.slice(0, n);
+  }
+
   async function loadBrief() {
     if (IN_CLAUDE || !BETA_SERVER) return;
     try {
@@ -394,14 +442,10 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   }
   const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
 
-  // The "read next" pool for endless reading. Where news goes depends on Settings → News brief:
-  // "first" = news before ideas, "mixed" = one story after every 3 ideas, "card" = only via the Today's brief card.
-  // News is ordered by how much you engage with each section. About 1 in 8 ideas is a "discovery" pick
-  // from outside your topics, so the feed doesn't narrow to the same few subjects.
+  // The "read next" pool for the endless ideas feed (news has its own reader, opened from the home screen).
+  // About 1 in 8 ideas is a "discovery" pick from outside your topics, so the feed doesn't narrow to the same few subjects.
   const DISCOVERY_EVERY = 8;
   const unreadPool = (exclude) => {
-    const news = S.newsPlace === "card" ? [] : briefStories().filter(n => !S.read[n.id] && !exclude.has(n.id))
-      .map((n, k) => ({ n, k })).sort((a, b) => (affinityBoost(b.n) - affinityBoost(a.n)) || (a.k - b.k)).map(x => x.n);
     const ranked = orderedIdeas(allIdeas()).filter(i => !S.read[i.id] && !exclude.has(i.id));
     const outside = (i) => !i.mine && !S.interests.includes(i.topic) && affinityBoost(i) >= 0;
     const discover = S.interests.length ? ranked.filter(outside) : [];
@@ -411,10 +455,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       ideas.push(...main.splice(0, DISCOVERY_EVERY - 1));
       if (discover.length) ideas.push(discover.shift());
     }
-    if (S.newsPlace !== "mixed") return [...news, ...ideas];
-    const out = [];
-    while (news.length || ideas.length) { out.push(...ideas.splice(0, 3)); if (news.length) out.push(news.shift()); }
-    return out;
+    return ideas;
   };
   function setNews(on) {
     S.newsOn = on; S.newsChoiceMade = true; save();
@@ -463,7 +504,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         h("div", { class: "eyebrow" },
           isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null,
           h("span", { "aria-hidden": "true" }, "·"), readSecs(item) + " sec",
-          item.mine ? h("span", { class: "tag-new" }, "Yours") : null, item.book ? h("span", { class: "tag-new" }, "Book") : null),
+          item.mine ? h("span", { class: "tag-new" }, "Yours") : null, item.book ? h("span", { class: "tag-new" }, "Book") : null, item.isNew ? h("span", { class: "tag-new" }, "New") : null),
         h("h3", null, stashed ? h("span", { class: "hl" }, item.title) : item.title),
         h("p", null, item.body),
         isNews && item.why ? h("p", { class: "why" }, h("b", null, "Why it matters: "), item.why) : null,
@@ -479,11 +520,88 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
         h("div", { class: "reel-actions" },
           isNews && item.url ? h("a", { class: "btn read-full", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(item, 2); } },
             "Read full article", h("span", { class: "hint", style: "color:inherit;opacity:.8" }, hostOf(item.url)), icon("right")) : null,
+          deeperBtn(item),
           stashBtn,
           isNews ? null : h("button", { class: "icon-btn only", "aria-label": "Share", onclick: () => openShareSheet(item) }, icon("share")),
           likeButtons(item)),
         i === 0 && !S.reelHintSeen ? h("div", { class: "reel-hint", "aria-hidden": "true" }, icon("right"), "Swipe up for the next read") : null);
       return h("section", { class: "reel-item", "data-i": String(i) }, card);
+    }
+
+    // ---------- Go deeper (opens over the reader; closing returns to the same card) ----------
+    function deeperBtn(item) {
+      if (!canGoDeeper()) return null;
+      return h("button", { class: "icon-btn deeper-btn", onclick: () => openDeeper(item) }, "Go deeper", icon("down"));
+    }
+    function openDeeper(item) {
+      learn(item, 4); track("deeper");
+      const isNews = item.kind === "news";
+      const ctl = new AbortController();
+      const body = h("div", { class: "deeper-body" });
+      const panel = h("div", { class: "deeper", role: "dialog", "aria-modal": "true", "aria-label": "Go deeper" },
+        h("div", { class: "deeper-top" },
+          h("button", { class: "back", onclick: () => shut() }, "← Back to the card"),
+          h("span", { class: "reel-count" }, isNews ? "Background" : "2-minute read")),
+        h("div", { class: "eyebrow" }, isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null),
+        h("h2", { class: "deeper-title" }, item.title),
+        body);
+      const shut = () => { ctl.abort(); panel.remove(); document.removeEventListener("keydown", esc, true); };
+      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); shut(); } };
+      document.addEventListener("keydown", esc, true);
+      root.append(panel);
+
+      const t0 = Date.now();
+      const status = h("p", { class: "status", role: "status" }, "Going deeper…");
+      const tick = setInterval(() => { status.textContent = `Writing your explainer… ${Math.round((Date.now() - t0) / 1000)}s (only the first reader waits)`; }, 1000);
+      if (!S.deepCache?.[item.id]) body.replaceChildren(status);
+
+      const section = (title, ...kids) => h("section", { class: "deeper-sec" }, h("h4", null, title), ...kids);
+      const extras = () => {
+        const rel = relatedTo(item);
+        return [
+          rel.length ? section(isNews ? "Idea behind the news" : "Related ideas", h("div", { class: "related" }, rel.map(r =>
+            h("button", { class: "related-item", onclick: () => { shut(); insertNext(r); } },
+              h("span", { class: "brief-sec" }, r.sub || r.topic), h("b", null, r.title))))) : null,
+          h("div", { class: "deeper-actions" },
+            isNews && item.url ? h("a", { class: "btn", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(item, 2); } }, "Read the full article", icon("right")) : null,
+            item.book ? h("a", { class: "btn ghost", href: "#book-" + item.book, onclick: () => { shut(); close(); } }, "From the book: " + (bookById(item.book)?.title || "open book")) : null,
+            !isNews && item.sub ? h("button", { class: "btn" + (item.book ? " ghost" : ""), onclick: () => {
+              track("rabbitHole"); shut(); close();
+              startReading(x => x.topic === item.topic && x.sub === item.sub, item.sub);
+            } }, `Keep going on ${item.sub}`, icon("right")) : null)
+        ];
+      };
+      fetchDeeper(item, ctl.signal).then(d => {
+        clearInterval(tick);
+        if (!panel.isConnected) return;
+        if (isNews) {
+          body.replaceChildren(
+            section("Background", h("p", { class: "prose" }, d.background)),
+            d.keyTerms?.length ? section("Key terms", h("dl", { class: "terms" }, d.keyTerms.flatMap(k => [h("dt", null, k.term), h("dd", null, k.meaning)]))) : null,
+            d.whyItMatters ? section("Why it matters", h("p", { class: "prose" }, d.whyItMatters)) : null,
+            d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
+            h("p", { class: "hint" }, "Background written by AI from general knowledge. It doesn't add new facts about the story; read the full article for those."),
+            ...extras());
+        } else {
+          body.replaceChildren(
+            section("Why it works", h("p", { class: "prose" }, d.why)),
+            d.example ? section("An example", h("p", { class: "prose" }, d.example)) : null,
+            d.apply?.length ? section("Try it", h("ol", { class: "points" }, d.apply.map(a => h("li", null, a)))) : null,
+            d.mistakes?.length ? section("Common mistakes", h("ul", { class: "points" }, d.mistakes.map(a => h("li", null, a)))) : null,
+            d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
+            h("p", { class: "hint" }, "Written by AI. It may contain mistakes."),
+            ...extras());
+        }
+      }).catch(e => {
+        clearInterval(tick);
+        if (ctl.signal.aborted) return;
+        if (!panel.isConnected) return;
+        body.replaceChildren(h("p", { class: "status err" },
+          e?.code === "invite_invalid" ? "Going deeper on your own ideas needs your invite code. Add it in Settings → Beta invite."
+            : e?.code === "beta_limit" ? "You've reached today's limit. It resets tomorrow."
+            : e?.code === "refused" ? "Claude declined to expand on this one."
+            : "Couldn't load the explainer. Check your connection and try again."), ...extras());
+      });
     }
 
     // More / Less like this: a strong signal for this card's subtopic (or news section).
@@ -518,11 +636,18 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     }
 
     function endSlide() {
+      const stats = `You read ${readThisSession} in this session. ${readToday()} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`;
+      if (opts.mode === "news") {
+        return h("section", { class: "reel-item", "data-end": "1" }, h("div", { class: "focus-done" },
+          h("div", { class: "big" }, "You're up to date"),
+          h("p", { class: "lede", style: "margin:0;text-align:center" }, `That's today's news. ${stats}`),
+          h("button", { class: "btn", onclick: () => { close(); openIdeas(); } }, "Continue with ideas", icon("right")),
+          h("button", { class: "btn ghost", onclick: close }, "Back to home")));
+      }
       return h("section", { class: "reel-item", "data-end": "1" }, h("div", { class: "focus-done" },
         h("div", { class: "big" }, readToday() >= S.goal ? "Goal met" : "All caught up"),
-        h("p", { class: "lede", style: "margin:0;text-align:center" },
-          `You read ${readThisSession} in this session. ${readToday()} today. Streak: ${liveStreak()} day${liveStreak() === 1 ? "" : "s"}.`),
-        h("button", { class: "btn", onclick: close }, "Back to feed"),
+        h("p", { class: "lede", style: "margin:0;text-align:center" }, stats),
+        h("button", { class: "btn", onclick: close }, "Back to home"),
         h("button", { class: "btn ghost", onclick: () => openFeedback("reader-done") }, "Tell us how it went")));
     }
 
@@ -542,7 +667,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     function topUp() {
       if (!endless || ended) return;
       if (deck.length - active > 4) return;
-      const more = unreadPool(inDeck).slice(0, 8);
+      const more = unreadPool(inDeck).filter(x => !opts.filter || opts.filter(x)).slice(0, 8);
       if (!more.length) { ended = true; reel.append(endSlide()); return; }
       for (const m of more) { inDeck.add(m.id); deck.push(m); const el = slide(m, deck.length - 1); reel.append(el); obs.observe(el); }
     }
@@ -573,7 +698,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
 
     const scrollToIndex = (i) => { const el = reel.querySelector(`.reel-item[data-i="${i}"]`); el?.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const onKey = (e) => {
-      if (document.querySelector(".scrim")) return;
+      if (document.querySelector(".scrim, .deeper")) return;
       if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); reel.scrollBy({ top: reel.clientHeight, behavior: "smooth" }); }
       else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft") { e.preventDefault(); reel.scrollBy({ top: -reel.clientHeight, behavior: "smooth" }); }
       else if (e.key === "Escape") close();
@@ -589,11 +714,12 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     setTimeout(() => reel.focus({ preventScroll: true }), 50);
   }
 
-  // Endless reading from the feed: today's unread news first, then unread ideas.
-  function startReading(filter) {
+  // Endless reading of ideas (news has its own reader). With a filter it's a "rabbit hole" on one subtopic.
+  function startReading(filter, title) {
     const pool = unreadPool(new Set()).filter(x => !filter || filter(x));
-    if (!pool.length) { toast("You're all caught up. New ideas and news arrive tomorrow."); return; }
-    openReader(pool.slice(0, 10), "Keep reading", { endless: !filter });
+    if (!pool.length) { toast(filter ? "You've read everything here. Try another subtopic." : "You're all caught up. New ideas arrive every week."); return false; }
+    openReader(pool.slice(0, 10), title || "Ideas for you", { endless: true, filter });
+    return true;
   }
 
   // ---------- AI extraction ----------
@@ -736,17 +862,8 @@ ${text}
     return [
       installBanner(),
       h("h1", { class: "view-title" }, greeting()),
-      h("section", { class: "today", "aria-label": "Today" },
-        h("div", { class: "today-row" },
-          h("strong", null, "Daily goal"),
-          h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Ideas read today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
-          h("small", null, `${done} / ${S.goal}`)),
-        h("button", { class: "btn block", disabled: !unread.length && !briefStories().some(n => !S.read[n.id]), onclick: () => startReading() },
-          icon("play"), done >= S.goal ? "Keep reading" : "Start reading"),
-        h("span", { class: "hint", style: "text-align:center" }, "Swipe up for the next 30-second read." +
-          (briefStories().length && S.newsPlace !== "card" ? (S.newsPlace === "mixed" ? " Today's news is mixed in." : " Today's news comes first.") : ""))),
+      homeChoices(done),
       newsChoiceCard(),
-      briefCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
         chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; subFilter = "All"; render(); } }, t))),
@@ -761,23 +878,51 @@ ${text}
     if (S.newsChoiceMade || !S.onboarded || !allBriefStories().length) return null;
     return h("section", { class: "notice news-choice", "aria-label": "Daily news brief" },
       h("strong", null, "Keep the daily news brief?"),
-      h("span", null, "Kernel now includes the 6 biggest stories each morning as 30-second reads. It's your choice: you can also pick sections or where news appears in Settings."),
+      h("span", null, "Kernel now includes the 6 biggest stories each morning as 30-second reads, on their own card on the home screen. It's your choice, and you can pick sections in Settings."),
       h("div", { class: "row" },
         h("button", { class: "btn", onclick: () => { setNews(true); toast("News brief kept"); render(); } }, "Keep it"),
         h("button", { class: "btn ghost", onclick: () => { setNews(false); toast("News is off. Turn it back on in Settings."); render(); } }, "Turn off")));
   }
 
-  function briefCard() {
-    const news = briefStories();
-    if (!news.length) return null;
+  // Home screen: the person chooses what to read. "Today's news" opens a news-only reader that ends with
+  // Back to home / Continue with ideas; "Ideas for you" opens the endless ideas feed (no news in it).
+  function openNews() {
+    const news = briefStories(); if (!news.length) return;
     const unreadNews = news.filter(n => !S.read[n.id]);
+    S.lastChoice = "news"; save(); track("homeNews");
+    openReader(unreadNews.length ? unreadNews : news, "Today's news", { mode: "news" });
+  }
+  function openIdeas() {
+    S.lastChoice = "ideas"; save(); track("homeIdeas");
+    startReading(null, "Ideas for you");
+  }
+  function homeChoices(done) {
+    const news = briefStories();
+    const unreadNews = news.filter(n => !S.read[n.id]);
+    const unreadIdeas = unreadPool(new Set()).length;
+    const goal = h("div", { class: "today-row home-goal" },
+      h("strong", null, "Daily goal"),
+      h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Reads today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
+      h("small", null, `${done} / ${S.goal}`));
+    const ideasTile = h("button", { class: "choice-tile ideas", onclick: openIdeas, disabled: !unreadIdeas },
+      h("span", { class: "choice-icon", "aria-hidden": "true" }, "💡"),
+      h("b", null, "Ideas for you"),
+      h("span", { class: "choice-meta" }, unreadIdeas ? "Swipe through 30-second reads" : "All caught up for today"),
+      h("span", { class: "choice-go" }, done >= S.goal ? "Keep reading" : "Start", icon("right")));
+    if (!news.length) {
+      return h("section", { class: "home-choices single", "aria-label": "Start reading" }, ideasTile, goal);
+    }
     const updated = new Date(S.brief.generatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    return h("section", { class: "brief", "aria-label": "Today's brief" },
-      h("div", { class: "eyebrow" }, h("span", { class: "tag-news" }, "Today's brief"), `${news.length} stories`, h("span", { "aria-hidden": "true" }, "·"), `updated ${updated}`),
-      h("ol", { class: "brief-list" }, news.slice(0, 4).map(n => h("li", { class: S.read[n.id] ? "read" : "" },
-        h("span", { class: "brief-sec" }, n.topic), h("span", null, n.title)))),
-      h("button", { class: "btn ghost block", disabled: !unreadNews.length, onclick: () => openReader(unreadNews.length ? unreadNews : news, "Today's brief", { endless: true }) },
-        unreadNews.length ? `Read the brief · ${unreadNews.length} unread` : "You're up to date"));
+    const newsTile = h("button", { class: "choice-tile news" + (unreadNews.length ? "" : " done"), onclick: openNews },
+      h("span", { class: "choice-icon", "aria-hidden": "true" }, "📰"),
+      h("b", null, "Today's news"),
+      h("span", { class: "choice-meta" }, unreadNews.length ? `${unreadNews.length} ${unreadNews.length === 1 ? "story" : "stories"} · about ${Math.max(1, Math.round(unreadNews.length / 3))} min` : "Up to date ✓"),
+      h("span", { class: "choice-meta small" }, `Updated ${updated}`));
+    const tiles = S.lastChoice === "ideas" ? [ideasTile, newsTile] : [newsTile, ideasTile];
+    return h("section", { class: "home-choices", "aria-label": "What would you like to read?" },
+      h("p", { class: "home-ask" }, "What do you feel like reading?"),
+      h("div", { class: "choice-grid" }, tiles),
+      goal);
   }
 
   function greeting() {
@@ -968,6 +1113,12 @@ Give 6 to 8 ideas in the order the book presents them, and 3 to 5 actions.
 Write entirely in your own words. Do not quote the book except for a few words at a time.
 Aim for 1,000 to 1,200 words in total so it reads in about 5 minutes.
 
+STUDY GUIDES: if this is a certification exam guide or a technical reference (for example CISSP, AWS, PMP, CompTIA, a programming manual), it is still fine to summarize it. Then also add:
+  "kind": "study",
+  "exam": "<the exam or field it prepares for, e.g. CISSP>",
+  "domains": [ { "label": "<e.g. Domain 1>", "title": "<the domain or major part's name>", "gist": "<what it covers, at most 15 words>" } ]
+List the official exam domains (or the book's major parts) in order. In that case the "overview" explains the exam and how the book is organized, the "ideas" are the 6 to 8 most important concepts a candidate must understand, the "actions" are a short study plan, and "category" is "Learning".
+
 Subtopics by category (use them for each idea's "sub"):
 ${subtopicGuide()}`;
   }
@@ -992,8 +1143,8 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
     try {
       const out = await runClaude(bookPrompt(bookForm), bookCtl.signal, "book");
       if (!out || out.known === false) {
-        bookErr = true;
-        bookStatus = `Claude doesn't know this book well enough to summarize it${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Check the title and author, or paste some notes or a chapter in “Add your own notes”.`;
+        bookErr = true; track("bookUnknown");
+        bookStatus = `Claude couldn't find reliable information on this exact book${out?.reason ? ` (${String(out.reason).slice(0, 160)})` : ""}. Try the full title with the edition (e.g. “CISSP Official Study Guide, 10th edition”), add the author, or paste some notes or a chapter under “Add your own notes”.`;
         return;
       }
       const ideas = (Array.isArray(out.ideas) ? out.ideas : []).filter(x => x && typeof x.title === "string" && typeof x.body === "string").slice(0, 10)
@@ -1015,13 +1166,23 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
         fromNotes: !!bookForm.notes.trim(),
         added: today()
       };
-      S.books.unshift(book); save();
+      // Study guides: keep the exam name and use the exam domains as the book's "chapters".
+      const domains = (Array.isArray(out.domains) ? out.domains : []).filter(d => d && typeof d.title === "string" && d.title.trim()).slice(0, 30)
+        .map(d => ({ label: cleanStr(d.label, 40), title: cleanStr(d.title, 160), gist: cleanStr(d.gist, 200) }));
+      if (out.kind === "study" || domains.length) {
+        book.kind = "study"; book.exam = cleanStr(out.exam, 80);
+        if (domains.length) { book.chapters = { edition: book.exam ? `${book.exam} exam domains` : "Exam domains", list: domains }; book.chapterSums = {}; }
+      }
+      S.books.unshift(book); save(); track("bookOk");
       Object.assign(bookForm, { title: "", author: "", category: "auto", notes: "" });
       bookStatus = ""; buzz([15, 30, 15]);
       location.hash = "#book-" + book.id;
     } catch (e) {
       bookErr = e?.code !== "cancelled";
-      bookStatus = e?.code === "cancelled" ? "Stopped." : (ERR[e?.code] || ("Something went wrong reaching Claude. " + (e?.message ? "(" + e.message.slice(0, 140) + ")" : "Try again.")));
+      if (bookErr) track(e?.code === "refused" ? "bookRefused" : ["beta_limit", "beta_busy", "rate_limited"].includes(e?.code) ? "bookLimit" : ["invite_invalid", "no_key"].includes(e?.code) ? "bookNoInvite" : "bookFailed");
+      bookStatus = e?.code === "cancelled" ? "Stopped."
+        : e?.code === "refused" ? "Claude declined this one. Security and medical topics sometimes get extra caution. Try the full title with the edition, or paste a chapter under “Add your own notes”."
+        : (ERR[e?.code] || ("Something went wrong reaching Claude. " + (e?.message ? "(" + e.message.slice(0, 140) + ")" : "Try again.")));
     } finally { clearInterval(bookTimer); bookBusy = false; bookCtl = null; render(); }
   }
 
@@ -1133,7 +1294,7 @@ Chapter: ${chName(c)}.
 ${src ? `The reader pasted this chapter's text from their own copy. Base the summary on it:\n"""\n${src}\n"""\n` : ""}
 If you are not confident what this specific chapter says${src ? " and the pasted text is too thin to work from" : ""}, reply with only {"known": false, "reason": "<one short sentence>"}. Never invent content.
 Write entirely in your own words. Do not quote the book except for a few words at a time.
-`;
+${b.kind === "study" ? `This is an exam study guide${b.exam ? ` for ${b.exam}` : ""} and "${c.title}" is an exam domain or major part. Focus on what a candidate must know for the exam: the key concepts, the terms that get tested, and common exam traps. Put exam tips in "keyPoints". For this kind of book it's fine to explain the domain from your knowledge of the exam's official outline when you're unsure of the book's exact wording, as long as everything you say is accurate.\n` : ""}`;
     if (depth === "quick") return head + `Reply with only one JSON object:
 {"known": true, "summary": "<180-250 words: the chapter's argument and main points>", "keyPoints": ["<3 to 5 short points>"], "takeaway": "<one sentence on what to do or remember>"}`;
     return head + `This is a detailed guided walkthrough of the chapter, about a 10-minute read (1,500 to 2,000 words in total). It explains the chapter section by section; it is not a reproduction of the text.
@@ -1234,7 +1395,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const needsKey = !aiReady();
     if (!b.chapters?.list?.length) {
       return h("section", { class: "group chapters", id: "chapters", "aria-label": "Chapters" },
-        h("h3", null, "Chapters"),
+        h("h3", null, b.kind === "study" ? "Exam domains" : "Chapters"),
         h("span", { class: "hint" }, "Find this book's chapters, then read a quick summary or a deep dive of any chapter you choose."),
         h("div", { class: "row" },
           h("button", { class: "btn ghost", disabled: CH.busy || needsKey, onclick: () => findChapters(b) }, busyHere ? "Finding chapters…" : "Find chapters"),
@@ -1262,7 +1423,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     ownIn.value = CH.ownText;
     return h("section", { class: "group chapters", id: "chapters", "aria-label": "Chapters" },
       h("div", { class: "row", style: "justify-content:space-between" },
-        h("h3", null, `Chapters (${list.length})`),
+        h("h3", null, `${b.kind === "study" ? "Exam domains" : "Chapters"} (${list.length})`),
         h("span", { class: "key-state", style: "color:var(--muted)" }, `${readCount}/${list.length} read`)),
       b.chapters.edition ? h("span", { class: "hint" }, `Based on: ${b.chapters.edition}`) : null,
       h("label", { class: "field", for: "chSelect", style: "margin:0" }, "Chapter", sel),
@@ -1677,11 +1838,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("span", null, "Show the daily news brief", h("br"), h("span", { class: "hint" }, "6 top stories each morning as 30-second reads, with links to the full articles."))),
         S.newsOn === false ? null : [
           h("span", { class: "hint" }, `Sections: ${NEWS_SECTIONS.filter(s => !(S.newsMuted || []).includes(s)).join(", ") || "none"}. Change them under Your interests → Current Affairs.`),
-          h("span", { class: "hint", style: "font-weight:500" }, "Where news appears when you tap Start reading"),
-          h("div", { class: "seg", role: "group", "aria-label": "Where news appears" },
-            [["first", "First"], ["mixed", "Mixed in"], ["card", "Card only"]].map(([v, l]) =>
-              h("button", { "aria-pressed": String((S.newsPlace || "first") === v), onclick: () => { S.newsPlace = v; S.newsChoiceMade = true; save(); render(); } }, l))),
-          h("span", { class: "hint" }, S.newsPlace === "mixed" ? "One story after every 3 ideas." : S.newsPlace === "card" ? "News stays in the Today's brief card on the feed." : "Today's unread stories come before ideas.")
+          h("span", { class: "hint" }, "News has its own card on the home screen and is never mixed into your ideas.")
         ]),
       h("section", { class: "group" },
         h("h3", null, "Appearance"),
@@ -1751,7 +1908,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
             }
             resetArmed = true; e.currentTarget.textContent = "Tap again to clear streaks, reads and stashes";
           } }, "Reset progress"))),
-      h("p", { class: "hint", style: "text-align:center;margin-top:20px" }, "Kernel · sample ideas are original summaries of well-known concepts.")
+      h("p", { class: "hint", style: "text-align:center;margin-top:20px" }, "Kernel · sample ideas are original summaries of well-known concepts."),
+      h("p", { class: "hint version-line", style: "text-align:center;margin:0" }, `Version ${APP_VERSION}`)
     ];
   }
 
@@ -1828,7 +1986,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); } else flushStats(true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); } else flushStats(true); });
 
   applyTheme();
   render();
@@ -1855,7 +2013,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   takeInviteFromHash();
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
   if (!S.onboarded) showOnboarding(); else showWelcome();
-  trackOpen(); trackBookView(current()); loadBrief();
+  trackOpen(); trackBookView(current()); loadBrief(); loadDrops();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {

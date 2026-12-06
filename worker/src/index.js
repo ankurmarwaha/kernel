@@ -21,6 +21,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { generateBrief, serveBrief } from "./brief.js";
 import { installPage, profileResponse } from "./install.js";
+import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -149,7 +150,7 @@ async function handleFeedback(req, env) {
 }
 
 // Anonymous usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names.
-const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "moreLike", "lessLike", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
+const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "moreLike", "lessLike", "bookOk", "bookUnknown", "bookRefused", "bookLimit", "bookNoInvite", "bookFailed", "deeper", "rabbitHole", "homeNews", "homeIdeas", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
 const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function handleStats(req, env) {
@@ -210,6 +211,10 @@ export default {
       return installPage(inst[1], ok);
     }
 
+    // Go deeper (explainer, cached for everyone) and weekly idea drops.
+    if (req.method === "POST" && url.pathname === "/v1/deeper") return handleDeeper(req, env, { fail, json, validInvite, addUsage });
+    if (req.method === "GET" && url.pathname === "/v1/drops") return json(req, env, 200, await serveDrops(env, ctx));
+
     // Public: the cached daily brief (no invite needed; nothing is generated per request).
     if (req.method === "GET" && url.pathname === "/v1/brief") {
       const brief = await serveBrief(env, ctx);
@@ -246,6 +251,10 @@ export default {
 
   // Daily schedule (see [triggers] in wrangler.toml): write a fresh brief.
   async scheduled(event, env, ctx) {
+    if (event.cron === "0 20 * * SUN") {
+      ctx.waitUntil(generateDrops(env).catch(e => console.error("scheduled drops failed", String(e?.message || e))));
+      return;
+    }
     ctx.waitUntil(generateBrief(env).catch(e => console.error("scheduled brief failed", String(e?.message || e))));
   }
 };

@@ -22,9 +22,10 @@ ALLOWED_ORIGINS = "https://ankurmarwaha.github.io,http://localhost:8765"
 #   npx wrangler secret put ADMIN_TOKEN
 #   npx wrangler secret put INVITE_CODES   (comma-separated; kept secret because this repo is public)
 
-# Write the daily news brief at 19:00 UTC (6 am in Sydney during daylight saving, 5 am otherwise).
+# Daily news brief at 19:00 UTC (6 am Sydney in daylight saving, 5 am otherwise).
+# Weekly idea drop on Sundays at 20:00 UTC (Monday 7 am Sydney in daylight saving).
 [triggers]
-crons = ["0 19 * * *"]
+crons = ["0 19 * * *", "0 20 * * SUN"]
 
 
 # Lets the iPhone installer embed the app icon.

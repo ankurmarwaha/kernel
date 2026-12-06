@@ -1,0 +1,258 @@
+[
+  {
+    "id": "s1",
+    "topic": "Time management",
+    "sub": "Productivity",
+    "title": "Work expands to fill the time you give it",
+    "body": "If a task has a week, it tends to take a week. Give small tasks short, explicit deadlines, like 25 minutes for an email batch, and you will often finish in that window without losing quality.",
+    "source": "Concept · Parkinson's law"
+  },
+  {
+    "id": "s2",
+    "topic": "Time management",
+    "sub": "Productivity",
+    "title": "Decide once, not every morning",
+    "body": "Every small choice draws on the same limited focus. Turn recurring decisions into defaults: a fixed time for workouts, a standard lunch, a set day for planning. Save your deliberate thinking for choices that change.",
+    "source": "Concept · Decision defaults"
+  },
+  {
+    "id": "s3",
+    "topic": "Time management",
+    "sub": "Focus & deep work",
+    "title": "Do the hard thing before checking messages",
+    "body": "Inboxes fill your morning with other people's priorities. Spend the first 60 to 90 minutes on one task that moves your main goal forward, then open email and chat. The urgent things will still be there.",
+    "source": "Concept · Deep work blocks"
+  },
+  {
+    "id": "s4",
+    "topic": "Time management",
+    "sub": "Planning & systems",
+    "title": "Name the next physical action",
+    "body": "“Plan the trip” is a project, not a task, so it sits on your list untouched. Rewrite it as the very next visible step, like “Text Sam to pick dates.” Clear actions are much easier to start.",
+    "source": "Concept · Next actions"
+  },
+  {
+    "id": "s5",
+    "topic": "Psychology",
+    "sub": "Biases",
+    "title": "Unfinished tasks stay on your mind",
+    "body": "Open loops keep nagging at your attention until they are closed or written down. Before you stop working, jot the next concrete step for each open task. Your mind treats the loop as handled and lets go.",
+    "source": "Concept · Zeigarnik effect"
+  },
+  {
+    "id": "s6",
+    "topic": "Psychology",
+    "sub": "Biases",
+    "title": "We judge by what comes to mind easily",
+    "body": "Vivid, recent or widely reported events feel more common than they are. Before estimating a risk, ask what the base rate actually is rather than how many examples you can recall.",
+    "source": "Concept · Availability heuristic"
+  },
+  {
+    "id": "s7",
+    "topic": "Psychology",
+    "sub": "Biases",
+    "title": "Losses feel about twice as strong as gains",
+    "body": "Losing $50 stings more than finding $50 pleases. That imbalance makes us hold bad investments and avoid useful risks. Ask yourself: if I didn't already own this, would I choose it today?",
+    "source": "Concept · Loss aversion"
+  },
+  {
+    "id": "s8",
+    "topic": "Psychology",
+    "sub": "Decision-making",
+    "title": "Your future self is a stranger",
+    "body": "People often treat their future self like someone else, which is why saving and exercise get postponed. Picture a specific day ten years from now in detail. Concrete images make future rewards feel real.",
+    "source": "Concept · Future self-continuity"
+  },
+  {
+    "id": "s9",
+    "topic": "Investing & Money",
+    "sub": "Investing basics",
+    "title": "Small fees compound just like returns",
+    "body": "A 1% yearly fee sounds tiny, but over 30 years it can take roughly a quarter of an investment's final value. When comparing funds or accounts, look at the ongoing fee first, then the headline return.",
+    "source": "Concept · Compounding costs"
+  },
+  {
+    "id": "s10",
+    "topic": "Investing & Money",
+    "sub": "Personal finance",
+    "title": "Pay yourself first, automatically",
+    "body": "Saving whatever is left at the end of the month usually means saving nothing. Set an automatic transfer on payday so the money moves before you see it. You adapt to spending what remains.",
+    "source": "Concept · Automatic saving"
+  },
+  {
+    "id": "s11",
+    "topic": "Investing & Money",
+    "sub": "Personal finance",
+    "title": "Price purchases in hours of work",
+    "body": "A $120 gadget feels different when you know it costs six hours of your working time after tax. Converting big prices into hours makes it easier to judge whether something is really worth it to you.",
+    "source": "Concept · Time-cost pricing"
+  },
+  {
+    "id": "s12",
+    "topic": "Investing & Money",
+    "sub": "Personal finance",
+    "title": "Wait 48 hours before non-essential buys",
+    "body": "Many impulse purchases lose their appeal after a short delay. Add items to a list with the date, and only buy if you still want them two days later. You keep what you value and skip the rest.",
+    "source": "Concept · Cooling-off rule"
+  },
+  {
+    "id": "s13",
+    "topic": "Health",
+    "sub": "Fitness",
+    "title": "A short walk after meals steadies energy",
+    "body": "Ten to fifteen minutes of light walking after eating helps your muscles use glucose, which smooths the post-meal slump. It is one of the easiest habits to attach to something you already do every day.",
+    "source": "Concept · Post-meal activity"
+  },
+  {
+    "id": "s14",
+    "topic": "Health",
+    "sub": "Sleep",
+    "title": "Consistent wake times beat long lie-ins",
+    "body": "Your body clock sets itself mostly by when you get up and see daylight. Waking at the same time every day, weekends included, makes falling asleep at night easier than trying to catch up on sleep.",
+    "source": "Concept · Circadian anchoring"
+  },
+  {
+    "id": "s15",
+    "topic": "Health",
+    "sub": "Nutrition & hydration",
+    "title": "Keep water where your hands already are",
+    "body": "People drink more when water is visible and within reach. Put a filled bottle on your desk and by your bed. Changing what is easy works better than relying on remembering.",
+    "source": "Concept · Environment design"
+  },
+  {
+    "id": "s16",
+    "topic": "Health",
+    "sub": "Fitness",
+    "title": "Strength training protects you as you age",
+    "body": "Muscle mass declines steadily from middle age unless you use it. Two short sessions a week of squats, push-ups or rows help keep you strong, steady on your feet and independent for longer.",
+    "source": "Concept · Resistance training"
+  },
+  {
+    "id": "s17",
+    "topic": "Communication",
+    "sub": "Writing & clarity",
+    "title": "Lead with the conclusion, then the reasons",
+    "body": "Busy readers decide in the first two lines whether to keep going. Put your answer or request first, then the supporting points. If they stop early, they still got the part that matters.",
+    "source": "Concept · Bottom line up front"
+  },
+  {
+    "id": "s18",
+    "topic": "Communication",
+    "sub": "Listening",
+    "title": "Repeat back what you heard before replying",
+    "body": "A one-line summary of the other person's point, like “So the main worry is the deadline?”, shows you listened and catches misunderstandings early. Disagreements shrink when people feel understood first.",
+    "source": "Concept · Reflective listening"
+  },
+  {
+    "id": "s19",
+    "topic": "Communication",
+    "sub": "Conversations",
+    "title": "Ask what a good outcome looks like",
+    "body": "Meetings drift when people want different things. Open with “What would make this time well spent?” You learn the real goal in a minute and can steer the rest of the conversation toward it.",
+    "source": "Concept · Outcome framing"
+  },
+  {
+    "id": "s20",
+    "topic": "Communication",
+    "sub": "Feedback",
+    "title": "Praise specifics, not traits",
+    "body": "“You're so smart” is pleasant but vague. “The way you split that report into three questions made it easy to follow” tells people exactly what to repeat, and it feels more sincere.",
+    "source": "Concept · Specific feedback"
+  },
+  {
+    "id": "s21",
+    "topic": "Learning",
+    "sub": "Memory",
+    "title": "Spread practice out to remember more",
+    "body": "Reviewing material across several days beats one long cram session, even with the same total time. Each gap forces your brain to retrieve the memory, which makes it sturdier. Review new notes after 1 day, 3 days and 1 week.",
+    "source": "Concept · Spacing effect"
+  },
+  {
+    "id": "s22",
+    "topic": "Learning",
+    "sub": "Study methods",
+    "title": "Explain it simply to find the gaps",
+    "body": "Try teaching a concept in plain words, as if to a curious twelve-year-old. The places where you reach for jargon or wave your hands are exactly where your understanding is thin. Go back to the source for those parts.",
+    "source": "Concept · Teach to learn"
+  },
+  {
+    "id": "s23",
+    "topic": "Learning",
+    "sub": "Study methods",
+    "title": "Test yourself instead of rereading",
+    "body": "Rereading feels productive because the material looks familiar, but recognition is not recall. Close the book and write down what you remember, then check. The effort of retrieving is what builds memory.",
+    "source": "Concept · Retrieval practice"
+  },
+  {
+    "id": "s24",
+    "topic": "Learning",
+    "sub": "Skill building",
+    "title": "Mix problem types when you practise",
+    "body": "Doing ten of the same exercise in a row feels smooth but teaches less. Shuffle different kinds of problems together so you have to choose the method each time, which is the skill real tests demand.",
+    "source": "Concept · Interleaving"
+  },
+  {
+    "id": "s25",
+    "topic": "Creativity",
+    "sub": "Idea generation",
+    "title": "Quantity leads to quality",
+    "body": "When you aim for many ideas, the good ones show up more often than when you wait for one perfect idea. Set a target, like 20 headlines in 10 minutes, and judge them only afterwards.",
+    "source": "Concept · Idea quotas"
+  },
+  {
+    "id": "s26",
+    "topic": "Creativity",
+    "sub": "Idea generation",
+    "title": "Constraints make ideas easier to find",
+    "body": "A blank page offers too many directions at once. Add a limit, like a 50-word story or a three-colour palette, and your brain has edges to push against. Limits narrow the search and spark invention.",
+    "source": "Concept · Creative constraints"
+  },
+  {
+    "id": "s27",
+    "topic": "Creativity",
+    "sub": "Creative process",
+    "title": "Step away to let ideas incubate",
+    "body": "After working hard on a problem, a walk or shower often brings the answer. Your mind keeps connecting pieces in the background once you stop forcing it. Load up on the problem, then deliberately take a break.",
+    "source": "Concept · Incubation"
+  },
+  {
+    "id": "s28",
+    "topic": "Creativity",
+    "sub": "Creative process",
+    "title": "Steal structures, not content",
+    "body": "Borrow the shape of something that works, like the pacing of a favourite talk or the layout of a well-designed page, then fill it with your own material. It's a reliable way to start without copying.",
+    "source": "Concept · Borrowed structure"
+  },
+  {
+    "id": "s29",
+    "topic": "Leadership",
+    "sub": "Leading teams",
+    "title": "Explain the why behind every request",
+    "body": "People do better work when they understand the purpose, because they can make good calls you didn't foresee. Add one sentence of context to each task: who it's for and what problem it solves.",
+    "source": "Concept · Commander's intent"
+  },
+  {
+    "id": "s30",
+    "topic": "Leadership",
+    "sub": "Culture & trust",
+    "title": "Disagree in private, align in public",
+    "body": "Debate decisions openly within the team, but once a call is made, support it together. Mixed signals in front of others erode trust faster than any single wrong decision.",
+    "source": "Concept · Disagree and commit"
+  },
+  {
+    "id": "s31",
+    "topic": "Leadership",
+    "sub": "Culture & trust",
+    "title": "Make it safe to bring bad news early",
+    "body": "If people get blamed for problems, they hide them until they are huge. Thank the person who raises an issue, then focus on the fix. Early warnings are the cheapest problems you will ever solve.",
+    "source": "Concept · Psychological safety"
+  },
+  {
+    "id": "s32",
+    "topic": "Leadership",
+    "sub": "Delegation",
+    "title": "Delegate outcomes, not steps",
+    "body": "Handing someone a checklist makes them a pair of hands. Describe the result you need and the limits they must respect, then let them choose how. They grow, and you get your time back.",
+    "source": "Concept · Outcome delegation"
+  }
+]

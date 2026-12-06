@@ -71,6 +71,12 @@ friend2=Priya
 
 The app sends anonymous counts only: no titles, notes or anything typed. Friends are told about it, and they can turn it off in Settings.
 
+## Content the server writes
+- **Daily news brief:** every day at 19:00 UTC (6 am Sydney in daylight saving). `GET /v1/brief`.
+- **Weekly idea drop:** Sundays 20:00 UTC (Monday 7 am Sydney), about 70 new ideas across all subtopics, kept for 8 weeks in the app. `GET /v1/drops`. If a schedule is missed, the next request writes it.
+- **Go deeper explainers:** `POST /v1/deeper`, written once per idea and cached for everyone. To pre-write them for the whole library (about $3–5 the first time): `node prewrite-deeper.mjs`.
+- `library/samples.json` is the server's copy of the 32 sample ideas in `app.js`. Keep them in step if you edit the samples.
+
 ## Read feedback and usage with the admin password
 ```powershell
 $h = @{ Authorization = "Bearer YOUR_ADMIN_TOKEN" }
