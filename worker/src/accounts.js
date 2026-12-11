@@ -18,8 +18,10 @@
 //   data:<id>     { updatedAt, data }         (data = the app's saved state as a JSON string)
 //   otp:<email>   { hash, tries, exp }        (10 minutes, 5 tries)
 //   rl:...        rate-limit counters
-// Settings: ACCOUNTS_OPEN = "1" switches sign-ins on (needs the EMAIL send_email binding and an onboarded domain).
+// Settings: ACCOUNTS_OPEN = "1" switches sign-ins on.
 //           MAIL_FROM, e.g. "hello@kernelreads.com".
+// Email: Resend (free plan: 3,000 a month, 100 a day) with the secret RESEND_API_KEY and kernelreads.com
+//        verified in Resend. A Cloudflare Email Service binding named EMAIL also works if one is added later.
 
 const CODE_MINUTES = 10;
 const MAX_TRIES = 5;
@@ -41,7 +43,29 @@ function sixDigits() {
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40);
 const publicUser = (u) => ({ email: u.email, name: u.name || "", weekly: !!u.weekly, createdAt: u.createdAt });
-const isOpen = (env) => env.ACCOUNTS_OPEN === "1";
+const canSend = (env) => !!(env.RESEND_API_KEY || env.EMAIL);
+const isOpen = (env) => env.ACCOUNTS_OPEN === "1" && canSend(env);
+
+// Sends one email. Throws { code } on failure; code "daily_limit" when the provider's quota is used up.
+async function sendMail(env, { to, subject, text, html }) {
+  const from = env.MAIL_FROM || "hello@kernelreads.com";
+  if (env.RESEND_API_KEY) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: `Kernel <${from}>`, to: [to], subject, text, html })
+    });
+    if (r.ok) return;
+    const j = await r.json().catch(() => ({}));
+    const name = j?.name || j?.error?.name || "";
+    throw { code: r.status === 429 && /quota/.test(name) ? "daily_limit" : (name || `resend_${r.status}`), message: j?.message || "" };
+  }
+  if (env.EMAIL) {
+    try { await env.EMAIL.send({ to, from: { email: from, name: "Kernel" }, subject, text, html }); return; }
+    catch (e) { throw { code: e?.code === "E_DAILY_LIMIT_EXCEEDED" ? "daily_limit" : (e?.code || "send_failed"), message: String(e?.message || e) }; }
+  }
+  throw { code: "no_email_service" };
+}
 
 async function bump(env, key, ttl) {
   const n = Number(await env.ACCOUNTS.get(key) || 0) + 1;
@@ -82,7 +106,7 @@ async function sessionFrom(req, env) {
 }
 
 async function startSignIn(req, env, h) {
-  if (!isOpen(env) || !env.EMAIL) return h.fail(req, env, 503, "accounts_closed", "Accounts are coming soon.");
+  if (!isOpen(env)) return h.fail(req, env, 503, "accounts_closed", "Accounts are coming soon.");
   const body = await readJson(req);
   const email = normEmail(body.email);
   if (!EMAIL_SHAPE.test(email) || email.length > 254) return h.fail(req, env, 400, "bad_email", "That doesn't look like an email address.");
@@ -96,10 +120,11 @@ async function startSignIn(req, env, h) {
   await env.ACCOUNTS.put(`otp:${email}`, JSON.stringify({ hash: await sha256(`${email}:${code}`), tries: 0, exp: Date.now() + CODE_MINUTES * 60000 }), { expirationTtl: CODE_MINUTES * 60 + 60 });
   const msg = codeEmail(code);
   try {
-    await env.EMAIL.send({ to: email, from: { email: env.MAIL_FROM || "hello@kernelreads.com", name: "Kernel" }, subject: msg.subject, text: msg.text, html: msg.html });
+    await sendMail(env, { to: email, ...msg });
   } catch (e) {
-    console.error("code email failed", e?.code, String(e?.message || e));
+    console.error("code email failed", e?.code, e?.message);
     await env.ACCOUNTS.delete(`otp:${email}`);
+    if (e?.code === "daily_limit") return h.fail(req, env, 503, "email_busy", "We've sent all the sign-in emails we can today. Please try again tomorrow.");
     return h.fail(req, env, 502, "email_failed", "We couldn't send the email just now. Try again in a minute.");
   }
   return h.json(req, env, 200, { ok: true });
@@ -149,7 +174,7 @@ export async function handleAccounts(req, env, url, h) {
   const p = url.pathname, m = req.method;
   if (!p.startsWith("/v1/auth/") && p !== "/v1/me" && p !== "/v1/sync") return null;
   try {
-    if (m === "GET" && p === "/v1/auth/status") return h.json(req, env, 200, { open: isOpen(env) && !!env.EMAIL });
+    if (m === "GET" && p === "/v1/auth/status") return h.json(req, env, 200, { open: isOpen(env) });
     if (m === "POST" && p === "/v1/auth/start") return await startSignIn(req, env, h);
     if (m === "POST" && p === "/v1/auth/verify") return await verifySignIn(req, env, h);
 

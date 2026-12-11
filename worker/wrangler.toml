@@ -14,14 +14,9 @@ id = "a768ad37195d4ec7b0163bb13a5d16b3"
 binding = "ACCOUNTS"
 id = "b247b8ab8a824e939b353c16427d99b9"
 
-# Sends sign-in codes through Cloudflare Email Service (needs the Workers Paid plan and
-# kernelreads.com onboarded under Compute > Email Service > Email Sending).
-[[send_email]]
-name = "EMAIL"
-allowed_sender_addresses = ["hello@kernelreads.com"]
-
 [vars]
-# "1" switches sign-in on. Keep "0" until the sending domain is onboarded.
+# "1" switches sign-in on. Sign-in codes are emailed through Resend (free plan), which needs the
+# secret RESEND_API_KEY (npx.cmd wrangler secret put RESEND_API_KEY) and kernelreads.com verified in Resend.
 ACCOUNTS_OPEN = "0"
 MAIL_FROM = "hello@kernelreads.com"
 # Units per invite per day. Costs: suggestion 1, extract 1, chapter list 1, quick chapter 1, book 2, deep dive 3.
@@ -34,6 +29,7 @@ ALLOWED_ORIGINS = "https://kernelreads.com,https://www.kernelreads.com,https://a
 # Secrets are set with wrangler, never written in this file:
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put ADMIN_TOKEN
+#   npx wrangler secret put RESEND_API_KEY (Resend "Sending access" key, for sign-in code emails)
 #   npx wrangler secret put INVITE_CODES   (comma-separated; kept secret because this repo is public)
 
 # Daily news brief at 19:00 UTC (6 am Sydney in daylight saving, 5 am otherwise).
