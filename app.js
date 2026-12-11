@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "19 · 11 Dec 2026";
+  const APP_VERSION = "20 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -310,7 +310,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const stashed = isStashed(idea.id);
     let armed = false;
     return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
-      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null, idea.isNew ? h("span", { class: "tag-new" }, "New") : null),
+      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.shared ? h("span", { class: "tag-new" }, "Shared") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null, idea.isNew ? h("span", { class: "tag-new" }, "New") : null),
       h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
       h("p", null, idea.body),
       idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(idea, 2); } }, `${idea.source} · Read full article ↗`)
@@ -559,7 +559,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const root = h("div", { class: "focus reel-mode", role: "dialog", "aria-modal": "true", "aria-label": title || "Reading" });
     const counter = h("span", { class: "reel-count" });
     const reel = h("div", { class: "reel", tabindex: "0" });
-    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); };
+    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); opts.onClose?.(); };
     root.append(h("div", { class: "reel-top" },
       h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")),
       h("span", { class: "reel-title" }, title || "Reading"), counter), reel);
@@ -1643,9 +1643,29 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     let url = null, file = null;
     const preview = h("div", { class: "share-preview" }, h("span", { class: "hint" }, "Making your image…"));
     const actions = h("div", { class: "share-actions" });
+    const linkRow = IN_CLAUDE || !BETA_SERVER ? null : h("div", { class: "share-actions" },
+      h("button", { class: "btn", onclick: async () => {
+        try {
+          const u = await shareLink(idea);
+          if (navigator.share) {
+            try { await navigator.share({ title: idea.title, text: `${idea.title} (via Kernel)`, url: u }); return; }
+            catch (e) { if (e?.name === "AbortError") return; }
+          }
+          await copyText(u, "Link copied. Paste it anywhere.");
+        } catch (e) { toast(e?.message || "Couldn't make a link. Check your connection."); }
+      } }, icon("share"), "Share link"),
+      h("button", { class: "btn ghost", onclick: async () => {
+        try { await copyText(await shareLink(idea), "Link copied. Paste it anywhere."); }
+        catch (e) { toast(e?.message || "Couldn't make a link. Check your connection."); }
+      } }, "Copy link"),
+      h("button", { class: "btn ghost", onclick: () => { close(); openSendSheet(idea); } }, "Send to a Kernel friend"));
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
       h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Share idea" },
-        h("h4", null, "Share this idea"), preview, actions, h("button", { class: "btn ghost block", onclick: close }, "Close")));
+        h("h4", null, "Share this idea"),
+        linkRow ? h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Anyone can open the link, with or without Kernel. It shows a preview in WhatsApp, LinkedIn and messages.") : null,
+        linkRow,
+        linkRow ? h("p", { class: "share-or" }, "Or share it as an image") : null,
+        preview, actions, h("button", { class: "btn ghost block", onclick: close }, "Close")));
     document.body.append(scrim); document.addEventListener("keydown", esc);
     const blob = await ideaImage(idea).catch(() => null);
     const copyBtn = h("button", { class: "btn ghost", onclick: () => shareIdea(idea, true) }, "Copy text");
@@ -1663,6 +1683,137 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       IN_CLAUDE ? h("span", { class: "hint" }, "Press and hold the image (or right-click) to save it.")
         : h("a", { class: "btn" + (canShareFile ? " ghost" : ""), href: url, download: name }, icon("download"), "Save image"),
       copyBtn].filter(Boolean));
+  }
+
+  // ---------- links, sending to friends, inbox ----------
+  // Links: kernelreads.com/i/<id> for library, weekly and news ideas; /s/<code> for anything else (a saved copy).
+  const SHARE_API = () => BETA_SERVER.replace(/\/$/, "");
+  const linkCache = {};
+  const sharePayload = (idea) => ({ id: idea.id, title: idea.title, body: idea.body, topic: idea.topic || "", sub: idea.sub || "", source: idea.source || "", kind: idea.kind === "news" ? "news" : "idea", url: idea.url || "" });
+  async function shareLink(idea) {
+    if (linkCache[idea.id]) return linkCache[idea.id];
+    const r = await fetch(SHARE_API() + "/v1/share", { method: "POST", headers: aiHeaders(), body: JSON.stringify(sharePayload(idea)) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) throw new Error(j?.error?.message || "Couldn't make a link.");
+    track("shares");
+    return (linkCache[idea.id] = j.url);
+  }
+  async function copyText(text, done) {
+    try { await navigator.clipboard.writeText(text); toast(done); }
+    catch (e) { window.prompt("Copy this link:", text); }
+  }
+  // Makes sure an idea someone shared is in this device's pool, so it can be read and stashed.
+  function adoptIdea(x, from) {
+    const have = ideaById(x.id);
+    if (have) return have;
+    const it = { id: x.id, title: x.title, body: x.body, topic: x.topic || "Learning", sub: x.sub || "", source: x.source || "", url: x.url || "",
+      shared: { from: from || x.from || "" }, added: today() };
+    if (x.kind === "news" || x.id.startsWith("news-")) { it.kind = "news"; S.newsKept[x.id] = it; }
+    else S.mine = [it, ...S.mine];
+    save();
+    return it;
+  }
+  function openSendSheet(idea) {
+    if (!ACC) { toast("Sign in to send ideas to friends."); if (accountsOn()) openSignIn(); return; }
+    let busy = false, err = "", to = "", note = "";
+    const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Send to a Kernel friend" });
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } }, box);
+    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const recent = (S.recentTo || []).slice(0, 8);
+    async function send() {
+      if (busy) return;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) { err = "Enter your friend's email address."; return draw(); }
+      busy = true; err = ""; draw();
+      try {
+        await api("/v1/send", { method: "POST", body: JSON.stringify({ to, note, idea: sharePayload(idea) }) });
+        S.recentTo = [to, ...(S.recentTo || []).filter(x => x !== to)].slice(0, 8); save();
+        track("shares"); close();
+        toast(`Sent to ${to}. It's in their Kernel inbox.`);
+      } catch (e) { busy = false; err = e?.message || "Couldn't send. Try again."; draw(); }
+    }
+    function draw() {
+      const toIn = h("input", { id: "sendTo", type: "email", inputmode: "email", autocomplete: "email", list: recent.length ? "sendRecent" : null, placeholder: "friend@example.com", value: to, oninput: (e) => { to = e.target.value.trim().toLowerCase(); } });
+      const noteIn = h("textarea", { id: "sendNote", maxlength: "280", rows: "3", placeholder: "Thought of you when I read this", style: "min-height:80px", oninput: (e) => { note = e.target.value; } });
+      noteIn.value = note;
+      box.replaceChildren(
+        h("h4", null, "Send to a Kernel friend"),
+        h("p", { class: "hint", style: "margin:0;font-size:14px" }, `“${idea.title}”`),
+        h("form", { style: "display:grid;gap:12px", onsubmit: (e) => { e.preventDefault(); send(); } },
+          h("label", { class: "field", for: "sendTo", style: "margin:0" }, "Their email", toIn),
+          recent.length ? h("datalist", { id: "sendRecent" }, recent.map(r => h("option", { value: r }))) : null,
+          h("label", { class: "field", for: "sendNote", style: "margin:0" }, "A note (optional)", noteIn),
+          err ? h("p", { class: "hint", role: "alert", style: "margin:0;color:var(--warn);font-size:14px" }, err) : null,
+          h("button", { class: "btn block", type: "submit", disabled: busy }, busy ? "Sending…" : "Send")),
+        h("p", { class: "hint", style: "margin:0" }, "It lands in their Kernel inbox when they sign in with that email, now or later. They'll see your name and email. Not on Kernel yet? Share a link instead."),
+        h("button", { class: "btn ghost block", onclick: close }, "Cancel"));
+    }
+    draw();
+    document.body.append(scrim); document.addEventListener("keydown", esc);
+    setTimeout(() => document.getElementById("sendTo")?.focus(), 50);
+  }
+
+  let INBOX = [];
+  function updateInboxBadges() {
+    const show = !!ACC && !IN_CLAUDE;
+    const unread = show ? INBOX.filter(x => !x.read).length : 0;
+    for (const [linkId, badgeId] of [["inboxBtn", "inboxBadge"], ["sideInbox", "sideInboxBadge"]]) {
+      const l = document.getElementById(linkId), b = document.getElementById(badgeId);
+      if (l) l.hidden = !show;
+      if (b) { b.hidden = !unread; b.textContent = unread > 9 ? "9+" : String(unread); }
+      if (l) l.setAttribute("aria-label", unread ? `Inbox, ${unread} new` : "Inbox");
+    }
+  }
+  async function loadInbox() {
+    if (!ACC || IN_CLAUDE) { INBOX = []; updateInboxBadges(); return; }
+    try {
+      const before = JSON.stringify(INBOX);
+      INBOX = (await api("/v1/inbox")).body.items || [];
+      updateInboxBadges();
+      if (before !== JSON.stringify(INBOX) && current() === "inbox" && !document.querySelector(".scrim, .focus, .deeper")) render();
+    } catch (e) {}
+  }
+  const agoShort = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+  function viewInbox() {
+    const head = [h("h1", { class: "view-title" }, "Inbox"), h("p", { class: "lede" }, "Ideas your friends send you. To send one, tap Share on any idea, then Send to a Kernel friend.")];
+    if (!ACC) return [...head, signInNotice("Sign in with your email to receive ideas from friends.")];
+    if (INBOX.some(x => !x.read)) {
+      INBOX.forEach(x => { x.read = true; });
+      api("/v1/inbox/read", { method: "POST", body: "{}" }).catch(() => {});
+      setTimeout(updateInboxBadges, 0);
+    }
+    if (!INBOX.length) return [...head, h("div", { class: "empty" }, "Nothing here yet. When a friend sends you an idea, it lands here.")];
+    return [...head, h("div", { class: "inbox-list" }, INBOX.map(x => h("section", { class: "inbox-item" },
+      h("div", { class: "inbox-from" },
+        h("span", { class: "side-avatar", "aria-hidden": "true" }, (x.from?.name || x.from?.email || "?").slice(0, 1).toUpperCase()),
+        h("span", { class: "inbox-who" }, h("b", null, x.from?.name || x.from?.email), h("span", { class: "hint" }, `${x.from?.name ? x.from.email + " · " : ""}${agoShort(x.at)}`)),
+        h("button", { class: "icon-btn only", "aria-label": "Remove from inbox", title: "Remove", onclick: async () => {
+          INBOX = INBOX.filter(y => y.mid !== x.mid); render();
+          try { await api("/v1/inbox/" + x.mid, { method: "DELETE" }); } catch (e) {}
+        } }, icon("trash"))),
+      x.note ? h("p", { class: "inbox-note" }, `“${x.note}”`) : null,
+      card(adoptIdea(x.idea, x.from?.name || ""))))) ];
+  }
+
+  // Opening a shared link: kernelreads.com/#open-i-<id> or #open-s-<code> (from the idea pages).
+  function takeOpenFromHash() {
+    const m = location.hash.match(/^#open-(i|s)-([A-Za-z0-9._-]{1,80})$/);
+    if (!m || IN_CLAUDE) return null;
+    history.replaceState(null, "", location.pathname + location.search + "#feed");
+    return { type: m[1], id: m[2] };
+  }
+  async function openShared(o, after) {
+    try {
+      await libReady;
+      let idea = ideaById(o.type === "i" ? o.id : "shared-" + o.id);
+      if (!idea) {
+        const r = await fetch(SHARE_API() + (o.type === "i" ? "/v1/idea/" : "/v1/shared/") + o.id);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.idea) throw new Error(j?.error?.message || "That idea isn't available any more.");
+        idea = adoptIdea(j.idea, j.idea.from);
+      }
+      openReader([idea], "Shared idea", { endless: true, onClose: after });
+    } catch (e) { toast(e?.message || "Couldn't open that idea."); after?.(); }
   }
 
   // ---------- daily reminder (calendar event) ----------
@@ -1984,7 +2135,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, plan: r.body.user.plan || "free", planNote: r.body.user.planNote || "", dirty: true };
         saveAcc(); close();
         toast(r.body.isNew ? "Account created. Your reading is now backed up." : "Signed in. Syncing your reading…");
-        await syncNow(); await loadUsage(); render();
+        await syncNow(); await loadUsage(); loadInbox(); render();
       } catch (e) { busy = false; err = e.message; draw(); }
     }
     function draw() {
@@ -2079,11 +2230,11 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("button", { class: "btn ghost", onclick: async () => {
           await syncNow();
           try { await api("/v1/auth/logout", { method: "POST" }); } catch (e) {}
-          ACC = null; saveAcc(); USAGE_INFO = null; loadUsage(); toast("Signed out. Your reading stays on this device."); render();
+          ACC = null; saveAcc(); USAGE_INFO = null; loadUsage(); loadInbox(); toast("Signed out. Your reading stays on this device."); render();
         } }, "Sign out"),
         h("button", { class: "btn danger", onclick: async (e) => {
           if (!delArmed) { delArmed = true; e.currentTarget.textContent = "Tap again to delete your account"; return; }
-          try { await api("/v1/me", { method: "DELETE" }); ACC = null; saveAcc(); toast("Account deleted. Your reading stays on this device."); render(); }
+          try { await api("/v1/me", { method: "DELETE" }); ACC = null; saveAcc(); loadInbox(); toast("Account deleted. Your reading stays on this device."); render(); }
           catch (err) { toast(err.message); }
         } }, "Delete account")),
       h("span", { class: "hint" }, "Deleting your account removes your email and synced reading from our server. What's on this device stays."));
@@ -2326,7 +2477,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
 
   // ---------- routing ----------
-  const VIEWS = { feed: viewFeed, books: viewBooks, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings };
+  const VIEWS = { feed: viewFeed, books: viewBooks, create: viewCreate, stashes: viewStashes, progress: viewProgress, settings: viewSettings, inbox: viewInbox };
   const current = () => { const v = location.hash.slice(1); return VIEWS[v] ? v : (/^book-[a-z0-9-]+$/.test(v) ? v : "feed"); };
   function render() {
     const route = current();
@@ -2350,11 +2501,11 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v === "settings" && !accountsOpen) loadAccountsStatus(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
-  loadLibrary();
+  const libReady = loadLibrary();
   function showWelcome() {
     if (S.welcomeSeen) return showStatsNotice();
     S.welcomeSeen = true; if (statsActive()) S.statsNoticeSeen = true; save();
@@ -2377,9 +2528,13 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   takeInviteFromHash();
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
   const moveCode = takeMoveFromHash();
+  const openCode = takeOpenFromHash();
   const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
-  if (moveCode) moveIn(moveCode).then(firstSheet); else firstSheet();
-  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage();
+  if (moveCode) moveIn(moveCode).then(firstSheet);
+  else if (openCode) openShared(openCode, firstSheet);
+  else firstSheet();
+  updateInboxBadges();
+  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {

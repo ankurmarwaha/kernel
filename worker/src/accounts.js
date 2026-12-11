@@ -165,6 +165,7 @@ async function deleteAccount(env, user) {
   await Promise.all([
     ...(user.sessions || []).map(s => env.ACCOUNTS.delete(`sess:${s}`)),
     env.ACCOUNTS.delete(`data:${user.id}`),
+    env.ACCOUNTS.delete(`inbox:${user.email}`),
     env.ACCOUNTS.delete(`uid:${user.id}`),
     env.ACCOUNTS.delete(`user:${user.email}`)
   ]);

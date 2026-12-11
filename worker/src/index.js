@@ -4,6 +4,7 @@
 // Routes
 //   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
 //   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   /v1/share, /v1/idea/<id>, /v1/shared/<code>, /v1/send, /v1/inbox     (sharing: see share.js)
 //   /v1/auth/*, /v1/me, /v1/sync                                            (accounts: see accounts.js)
 //   POST /v1/move          { data }  -> { code }; GET /v1/move/<code> -> { data }  (move to kernelreads.com)
 //   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }
@@ -26,6 +27,7 @@ import { installPage, profileResponse } from "./install.js";
 import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 import { handleMoveCreate, handleMoveFetch } from "./move.js";
 import { handleAccounts } from "./accounts.js";
+import { handleShare } from "./share.js";
 import { resolveCaller, charge, usageFor, sharedKey } from "./access.js";
 
 const MODEL = "claude-opus-5-5";
@@ -204,6 +206,12 @@ export default {
     }
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    // Share links, idea pages' data, and sending ideas to other users' inboxes (see share.js).
+    if (url.pathname === "/v1/share" || url.pathname === "/v1/send" || /^\/v1\/(idea|shared|inbox)(\/|$)/.test(url.pathname)) {
+      const sh = await handleShare(req, env, url, { fail, json });
+      if (sh) return sh;
+    }
 
     // Accounts: email + one-time code sign-in, and sync (see accounts.js).
     const acc = await handleAccounts(req, env, url, { fail, json });

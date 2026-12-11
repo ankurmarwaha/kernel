@@ -467,3 +467,17 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
   /* the side panel shows the daily goal, so the home one can go */
   .home-goal { display: none; }
 }
+
+/* sharing and inbox */
+.share-or { margin: 6px 0 0; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.inbox-btn { position: relative; }
+.badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--warn); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+nav.tabs a .badge { position: static; margin-left: auto; }
+.inbox-list { display: grid; gap: 18px; }
+.inbox-item { display: grid; gap: 10px; }
+.inbox-from { display: flex; align-items: center; gap: 10px; }
+.inbox-who { flex: 1; min-width: 0; display: grid; }
+.inbox-who b { font-size: 15px; }
+.inbox-who .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-note { margin: 0; font-family: var(--f-read); font-size: 17px; font-style: italic; line-height: 1.5; background: color-mix(in srgb, var(--mark) 22%, var(--surface)); border-radius: 12px; padding: 10px 14px; }
+@media (min-width: 1024px) { .inbox-list { max-width: 760px; } }

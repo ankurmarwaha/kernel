@@ -132,7 +132,7 @@ export async function serveDrops(env, ctx) {
 }
 
 // ---------- go deeper ----------
-async function findIdea(env, id) {
+export async function findIdea(env, id) {
   if (LIB_IDEAS.has(id)) return { ...LIB_IDEAS.get(id), kind: "idea", shared: true };
   if (SAMPLE_IDEAS.has(id)) return { ...SAMPLE_IDEAS.get(id), kind: "idea", shared: true };
   if (/^w\d{8}-\d+$/.test(id)) {
