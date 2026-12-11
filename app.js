@@ -1752,6 +1752,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     } catch (e) { toast(e.message && e.message.length < 120 ? e.message : "Couldn't reach the server. Check your connection and try again."); }
   }
   function showMoveCode(code) {
+    document.querySelector(".toast")?.remove(); clearTimeout(toastTimer);
     const close = () => scrim.remove();
     const link = `${APP_URL}#move-${code}`;
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
