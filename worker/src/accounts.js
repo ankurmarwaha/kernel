@@ -12,7 +12,7 @@
 //   PUT    /v1/sync         { data, base }  Bearer      -> { updatedAt }     409 { updatedAt, data } if another device saved first
 //
 // KV binding ACCOUNTS. Keys:
-//   user:<email>  { id, email, name, weekly, createdAt, sessions: [hash] }
+//   user:<email>  { id, email, name, weekly, createdAt, sessions: [hash], plan?, planNote?, planSince? }
 //   uid:<id>      <email>
 //   sess:<hash>   { uid, at }                 (hash = SHA-256 of the token; the token itself is never stored)
 //   data:<id>     { updatedAt, data }         (data = the app's saved state as a JSON string)
@@ -42,7 +42,8 @@ function sixDigits() {
 }
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40);
-const publicUser = (u) => ({ email: u.email, name: u.name || "", weekly: !!u.weekly, createdAt: u.createdAt });
+// plan: "free" or "premium". Set by set-plan.mjs (and later by payments). planNote says why, e.g. "Owner".
+const publicUser = (u) => ({ email: u.email, name: u.name || "", weekly: !!u.weekly, createdAt: u.createdAt, plan: u.plan === "premium" ? "premium" : "free", planNote: u.planNote || "" });
 const canSend = (env) => !!(env.RESEND_API_KEY || env.EMAIL);
 const isOpen = (env) => env.ACCOUNTS_OPEN === "1" && canSend(env);
 

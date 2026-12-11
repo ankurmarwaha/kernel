@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "17 · 11 Dec 2026";
+  const APP_VERSION = "18 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -1080,7 +1080,7 @@ ${text}
     if (!accountsOn()) return [];
     if (!ACC) return [h("p", { class: "hint", style: "margin:0 0 8px" }, "Back up your reading and use Kernel on all your devices."), h("button", { class: "btn block", onclick: openSignIn }, "Sign in")];
     return [h("a", { class: "side-account", href: "#settings" }, h("span", { class: "side-avatar", "aria-hidden": "true" }, (ACC.name || ACC.email || "?").slice(0, 1).toUpperCase()),
-      h("span", { class: "side-account-meta" }, h("b", null, ACC.name || "Your account"), h("span", null, ACC.email)))];
+      h("span", { class: "side-account-meta" }, h("b", null, ACC.name || "Your account", isPremium() ? h("span", { class: "plan-badge small" }, "Premium") : null), h("span", null, ACC.email)))];
   }
 
   function viewProgress() {
@@ -1936,6 +1936,18 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     } catch (e) { if (opts.loud) toast(e?.message || "Couldn't sync. Check your connection."); return false; }
     finally { syncing = false; if (changed && !document.querySelector(".scrim")) render(); }
   }
+  // Picks up changes made elsewhere, such as a new plan or name.
+  async function refreshMe() {
+    if (!ACC) return;
+    try {
+      const u = (await api("/v1/me")).body.user;
+      if (!u || !ACC) return;
+      const changed = u.plan !== ACC.plan || u.name !== ACC.name || (u.planNote || "") !== (ACC.planNote || "");
+      Object.assign(ACC, { name: u.name, weekly: u.weekly, plan: u.plan || "free", planNote: u.planNote || "" }); saveAcc();
+      if (changed && !document.querySelector(".scrim")) render();
+    } catch (e) {}
+  }
+  const isPremium = () => ACC?.plan === "premium";
   async function loadAccountsStatus() {
     if (IN_CLAUDE) return;
     try { const r = await fetch(ACC_API + "/v1/auth/status"); const j = await r.json(); if (!!j.open !== accountsOpen) { accountsOpen = !!j.open; if (!document.querySelector(".scrim")) render(); } } catch (e) {}
@@ -1965,7 +1977,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       busy = true; err = ""; draw();
       try {
         const r = await api("/v1/auth/verify", { method: "POST", body: JSON.stringify({ email, code, name, weekly }) });
-        ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, dirty: true };
+        ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, plan: r.body.user.plan || "free", planNote: r.body.user.planNote || "", dirty: true };
         saveAcc(); close();
         toast(r.body.isNew ? "Account created. Your reading is now backed up." : "Signed in. Syncing your reading…");
         await syncNow(); render();
@@ -2026,6 +2038,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     return h("section", { class: "group" },
       h("h3", null, "Account"),
       h("div", { class: "key-state", style: "color:var(--good)" }, `Signed in as ${ACC.email}`),
+      h("div", { class: "plan-line" }, isPremium() ? h("span", { class: "plan-badge" }, "Premium") : h("span", { class: "plan-badge free" }, "Free plan"),
+        h("span", { class: "hint" }, isPremium() ? (ACC.planNote ? `${ACC.planNote} · all Premium features` : "All Premium features") : "Premium is coming soon. Everything is unlocked during the beta.")),
       h("span", { class: "hint" }, `Your reading syncs across your devices. Last synced: ${when}${ACC.dirty ? " · changes waiting" : ""}.`),
       h("div", { class: "row" },
         h("button", { class: "btn ghost", onclick: async () => { await syncNow({ loud: true }); render(); } }, "Sync now"),
@@ -2303,7 +2317,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v === "settings" && !accountsOpen) loadAccountsStatus(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
@@ -2332,7 +2346,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const moveCode = takeMoveFromHash();
   const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
   if (moveCode) moveIn(moveCode).then(firstSheet); else firstSheet();
-  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow();
+  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
