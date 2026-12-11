@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "16 · 11 Dec 2026";
+  const APP_VERSION = "17 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -316,6 +316,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(idea, 2); } }, `${idea.source} · Read full article ↗`)
       : idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
       : idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
+      opts.preview ? null : deeperLink(idea),
       opts.preview ? null : h("div", { class: "card-foot" },
         h("span", { style: "flex:1" }),
         idea.mine ? h("button", { class: "icon-btn only", "aria-label": "Delete this idea", title: "Delete", onclick: (e) => {
@@ -467,6 +468,84 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     track(on ? "newsOptIn" : "newsOptOut");
   }
 
+  // ---------- Go deeper: a 2-minute explainer, from the reader or any idea card ----------
+  // ctx.mount: the reader's root when opened from the reader, else the page.
+  // ctx.onRelated(idea): what a related idea does (the reader shows it next; elsewhere it opens the reader there).
+  // ctx.onLeave(): closes the reader before leaving for a book or a rabbit hole.
+  function openDeeper(item, ctx = {}) {
+    learn(item, 4); track("deeper");
+    const isNews = item.kind === "news";
+    const ctl = new AbortController();
+    const body = h("div", { class: "deeper-body" });
+    const panel = h("div", { class: "deeper", role: "dialog", "aria-modal": "true", "aria-label": "Go deeper" },
+      h("div", { class: "deeper-top" },
+        h("button", { class: "back", onclick: () => shut() }, ctx.mount ? "← Back to the card" : "← Back"),
+        h("span", { class: "reel-count" }, isNews ? "Background" : "2-minute read")),
+      h("div", { class: "eyebrow" }, isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null),
+      h("h2", { class: "deeper-title" }, item.title),
+      body);
+    const shut = () => { ctl.abort(); panel.remove(); document.removeEventListener("keydown", esc, true); if (!ctx.mount) document.body.style.overflow = ""; };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); shut(); } };
+    document.addEventListener("keydown", esc, true);
+    if (ctx.mount) ctx.mount.append(panel); else { document.body.append(panel); document.body.style.overflow = "hidden"; }
+    setTimeout(() => panel.querySelector(".back")?.focus(), 30);
+
+    const t0 = Date.now();
+    const status = h("p", { class: "status", role: "status" }, "Going deeper…");
+    const tick = setInterval(() => { status.textContent = `Writing your explainer… ${Math.round((Date.now() - t0) / 1000)}s (only the first reader waits)`; }, 1000);
+    if (!S.deepCache?.[item.id]) body.replaceChildren(status);
+
+    const section = (title, ...kids) => h("section", { class: "deeper-sec" }, h("h4", null, title), ...kids);
+    const extras = () => {
+      const rel = relatedTo(item);
+      return [
+        rel.length ? section(isNews ? "Idea behind the news" : "Related ideas", h("div", { class: "related" }, rel.map(r =>
+          h("button", { class: "related-item", onclick: () => { shut(); ctx.onRelated ? ctx.onRelated(r) : openReader([r], r.sub || r.topic, { endless: true }); } },
+            h("span", { class: "brief-sec" }, r.sub || r.topic), h("b", null, r.title))))) : null,
+        h("div", { class: "deeper-actions" },
+          isNews && item.url ? h("a", { class: "btn", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(item, 2); } }, "Read the full article", icon("right")) : null,
+          item.book ? h("a", { class: "btn ghost", href: "#book-" + item.book, onclick: () => { shut(); ctx.onLeave?.(); } }, "From the book: " + (bookById(item.book)?.title || "open book")) : null,
+          !isNews && item.sub ? h("button", { class: "btn" + (item.book ? " ghost" : ""), onclick: () => {
+            track("rabbitHole"); shut(); ctx.onLeave?.();
+            startReading(x => x.topic === item.topic && x.sub === item.sub, item.sub);
+          } }, `Keep going on ${item.sub}`, icon("right")) : null)
+      ];
+    };
+    fetchDeeper(item, ctl.signal).then(d => {
+      clearInterval(tick);
+      if (!panel.isConnected) return;
+      if (isNews) {
+        body.replaceChildren(
+          section("Background", h("p", { class: "prose" }, d.background)),
+          d.keyTerms?.length ? section("Key terms", h("dl", { class: "terms" }, d.keyTerms.flatMap(k => [h("dt", null, k.term), h("dd", null, k.meaning)]))) : null,
+          d.whyItMatters ? section("Why it matters", h("p", { class: "prose" }, d.whyItMatters)) : null,
+          d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
+          h("p", { class: "hint" }, "Background written by AI from general knowledge. It doesn't add new facts about the story; read the full article for those."),
+          ...extras());
+      } else {
+        body.replaceChildren(
+          section("Why it works", h("p", { class: "prose" }, d.why)),
+          d.example ? section("An example", h("p", { class: "prose" }, d.example)) : null,
+          d.apply?.length ? section("Try it", h("ol", { class: "points" }, d.apply.map(a => h("li", null, a)))) : null,
+          d.mistakes?.length ? section("Common mistakes", h("ul", { class: "points" }, d.mistakes.map(a => h("li", null, a)))) : null,
+          d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
+          h("p", { class: "hint" }, "Written by AI. It may contain mistakes."),
+          ...extras());
+      }
+    }).catch(e => {
+      clearInterval(tick);
+      if (ctl.signal.aborted) return;
+      if (!panel.isConnected) return;
+      body.replaceChildren(h("p", { class: "status err" },
+        e?.code === "invite_invalid" ? "Going deeper on your own ideas needs your invite code. Add it in Settings → Beta invite."
+          : e?.code === "beta_limit" ? "You've reached today's limit. It resets tomorrow."
+          : e?.code === "refused" ? "Claude declined to expand on this one."
+          : "Couldn't load the explainer. Check your connection and try again."), ...extras());
+    });
+  }
+
+  const deeperLink = (item) => canGoDeeper() ? h("button", { class: "deeper-link", onclick: () => openDeeper(item) }, "Go deeper", icon("right")) : null;
+
   // ---------- reader: full-screen, swipe up for the next 30-second read ----------
   // opts.endless: keep adding unread news and ideas as you go, like a feed of short videos, but reading.
   function openReader(items, title, opts = {}) {
@@ -536,79 +615,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     // ---------- Go deeper (opens over the reader; closing returns to the same card) ----------
     function deeperBtn(item) {
       if (!canGoDeeper()) return null;
-      return h("button", { class: "icon-btn deeper-btn", onclick: () => openDeeper(item) }, "Go deeper", icon("down"));
+      return h("button", { class: "icon-btn deeper-btn", onclick: () => openDeeper(item, { mount: root, onRelated: (r) => insertNext(r), onLeave: close }) }, "Go deeper", icon("down"));
     }
-    function openDeeper(item) {
-      learn(item, 4); track("deeper");
-      const isNews = item.kind === "news";
-      const ctl = new AbortController();
-      const body = h("div", { class: "deeper-body" });
-      const panel = h("div", { class: "deeper", role: "dialog", "aria-modal": "true", "aria-label": "Go deeper" },
-        h("div", { class: "deeper-top" },
-          h("button", { class: "back", onclick: () => shut() }, "← Back to the card"),
-          h("span", { class: "reel-count" }, isNews ? "Background" : "2-minute read")),
-        h("div", { class: "eyebrow" }, isNews ? h("span", { class: "tag-news" }, "News") : null, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null),
-        h("h2", { class: "deeper-title" }, item.title),
-        body);
-      const shut = () => { ctl.abort(); panel.remove(); document.removeEventListener("keydown", esc, true); };
-      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); shut(); } };
-      document.addEventListener("keydown", esc, true);
-      root.append(panel);
-
-      const t0 = Date.now();
-      const status = h("p", { class: "status", role: "status" }, "Going deeper…");
-      const tick = setInterval(() => { status.textContent = `Writing your explainer… ${Math.round((Date.now() - t0) / 1000)}s (only the first reader waits)`; }, 1000);
-      if (!S.deepCache?.[item.id]) body.replaceChildren(status);
-
-      const section = (title, ...kids) => h("section", { class: "deeper-sec" }, h("h4", null, title), ...kids);
-      const extras = () => {
-        const rel = relatedTo(item);
-        return [
-          rel.length ? section(isNews ? "Idea behind the news" : "Related ideas", h("div", { class: "related" }, rel.map(r =>
-            h("button", { class: "related-item", onclick: () => { shut(); insertNext(r); } },
-              h("span", { class: "brief-sec" }, r.sub || r.topic), h("b", null, r.title))))) : null,
-          h("div", { class: "deeper-actions" },
-            isNews && item.url ? h("a", { class: "btn", href: item.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(item, 2); } }, "Read the full article", icon("right")) : null,
-            item.book ? h("a", { class: "btn ghost", href: "#book-" + item.book, onclick: () => { shut(); close(); } }, "From the book: " + (bookById(item.book)?.title || "open book")) : null,
-            !isNews && item.sub ? h("button", { class: "btn" + (item.book ? " ghost" : ""), onclick: () => {
-              track("rabbitHole"); shut(); close();
-              startReading(x => x.topic === item.topic && x.sub === item.sub, item.sub);
-            } }, `Keep going on ${item.sub}`, icon("right")) : null)
-        ];
-      };
-      fetchDeeper(item, ctl.signal).then(d => {
-        clearInterval(tick);
-        if (!panel.isConnected) return;
-        if (isNews) {
-          body.replaceChildren(
-            section("Background", h("p", { class: "prose" }, d.background)),
-            d.keyTerms?.length ? section("Key terms", h("dl", { class: "terms" }, d.keyTerms.flatMap(k => [h("dt", null, k.term), h("dd", null, k.meaning)]))) : null,
-            d.whyItMatters ? section("Why it matters", h("p", { class: "prose" }, d.whyItMatters)) : null,
-            d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
-            h("p", { class: "hint" }, "Background written by AI from general knowledge. It doesn't add new facts about the story; read the full article for those."),
-            ...extras());
-        } else {
-          body.replaceChildren(
-            section("Why it works", h("p", { class: "prose" }, d.why)),
-            d.example ? section("An example", h("p", { class: "prose" }, d.example)) : null,
-            d.apply?.length ? section("Try it", h("ol", { class: "points" }, d.apply.map(a => h("li", null, a)))) : null,
-            d.mistakes?.length ? section("Common mistakes", h("ul", { class: "points" }, d.mistakes.map(a => h("li", null, a)))) : null,
-            d.question ? h("p", { class: "takeaway" }, h("span", { class: "hl" }, d.question)) : null,
-            h("p", { class: "hint" }, "Written by AI. It may contain mistakes."),
-            ...extras());
-        }
-      }).catch(e => {
-        clearInterval(tick);
-        if (ctl.signal.aborted) return;
-        if (!panel.isConnected) return;
-        body.replaceChildren(h("p", { class: "status err" },
-          e?.code === "invite_invalid" ? "Going deeper on your own ideas needs your invite code. Add it in Settings → Beta invite."
-            : e?.code === "beta_limit" ? "You've reached today's limit. It resets tomorrow."
-            : e?.code === "refused" ? "Claude declined to expand on this one."
-            : "Couldn't load the explainer. Check your connection and try again."), ...extras());
-      });
-    }
-
     // More / Less like this: a strong signal for this card's subtopic (or news section).
     // "Less" also drops queued cards of the same kind that you haven't reached yet.
     function likeButtons(item) {
@@ -1537,6 +1545,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("div", { class: "idea-main" },
             h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
             h("p", null, idea.body),
+            deeperLink(idea),
             h("div", { class: "row", style: "gap:8px" },
               h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(idea.id); render(); } }, icon("check"), read ? "Read" : "Mark read"),
               h("button", { class: "icon-btn" + (stashed ? " on" : ""), onclick: () => openStashSheet(idea.id) }, icon("stash"), stashed ? "Stashed" : "Stash"))));

@@ -287,13 +287,16 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 
 /* go deeper (opens over the reader) */
 .deeper-btn { gap: 4px; }
+.deeper-link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 6px 0; min-height: 36px; color: var(--accent); font-weight: 700; font-size: 14px; }
+.deeper-link svg.i { width: 15px; height: 15px; transition: transform .15s; }
+.deeper-link:hover svg.i { transform: translateX(3px); }
 .deeper { position: fixed; inset: 0; z-index: 45; background: var(--bg); overflow-y: auto; overscroll-behavior: contain;
   padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   display: grid; align-content: start; gap: 10px; }
 .deeper > * { max-width: 560px; width: 100%; margin-inline: auto; }
 .deeper-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .deeper-top .back { margin: 0; }
-.deeper-title { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; margin: 2px 0 4px; text-wrap: balance; }
+.deeper-title { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; margin: 2px auto 4px; text-wrap: balance; }
 .deeper-body { display: grid; gap: 16px; }
 .deeper-sec { display: grid; gap: 6px; }
 .deeper-sec h4 { margin: 0; font-size: 13px; font-family: var(--f-mono); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -444,6 +447,9 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
   .focus-card { max-width: 720px; padding: 34px 34px; }
   .focus-card p { font-size: 20px; }
   .deeper > * { max-width: 760px; }
+  .deeper { padding-top: 32px; }
+  .deeper-title { font-size: 34px; }
+  .deeper .prose { font-size: 18px; }
   .onboard-inner { max-width: 560px; }
 }
 

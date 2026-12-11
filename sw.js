@@ -1,6 +1,6 @@
 ﻿// Kernel service worker: makes the app open offline.
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = "kernel-v16";
+const VERSION = "kernel-v17";
 const SHELL = [
   "./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest",
   "./library/investing.json", "./library/brain-habits.json", "./library/time-management.json", "./library/self-help.json",
