@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "20 · 11 Dec 2026";
+  const APP_VERSION = "21 · 12 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -125,6 +125,19 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     TOPICS = [...BASE_TOPICS, ...S.categories.filter(c => !BASE_TOPICS.includes(c))];
   }
   migrate(); refreshTopics(); save();
+
+  // New visitors see the home page (welcome.html) first. The app opens straight away for anyone who has
+  // started, is signed in, installed it, or followed a link (#start, #signin, shared ideas, moves, invites).
+  {
+    let hasAccount = false;
+    try { hasAccount = !!localStorage.getItem("kernel-account-v1"); } catch (e) {}
+    const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!IN_CLAUDE && !OLD_HOST && !S.onboarded && !hasAccount && !standalone && location.protocol !== "file:"
+        && !/^#(start|signin|open-|move-|invite-)/.test(location.hash)) {
+      location.replace("welcome.html");
+      return;
+    }
+  }
 
   // ---------- dates ----------
   const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -253,6 +266,9 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     return el;
   }
   const ICONS = {
+    news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
+    chevDown: '<path d="M6 9l6 6 6-6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     stash: '<path d="M6 3h12v18l-6-4-6 4z"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
     share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
@@ -305,30 +321,37 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     save(); toast("Idea deleted"); render();
   }
 
+  // Topic colours for the small dot on cards.
+  const TOPIC_COLORS = { "Investing & Money": "#1f8a5b", "Self-help": "#2b47c9", "Time management": "#0e7490", "Brain & Habits": "#c2410c", "Psychology": "#7c3aed", "Health": "#be185d", "Communication": "#0369a1", "Leadership": "#4d7c0f", "Learning": "#a16207", "Creativity": "#db2777" };
+  const topicColor = (idea) => idea.kind === "news" ? "var(--accent)" : (TOPIC_COLORS[idea.topic] || "var(--muted)");
+  // Opens one idea in the reader; the endless reader carries on with more after it.
+  function openIdea(idea) {
+    openReader([idea], idea.kind === "news" ? "Today's news" : (idea.sub || idea.topic || "Ideas for you"), { endless: true });
+  }
+  // An idea card. In grids it shows the topic, title, three lines and the source; clicking it opens the reader.
+  // opts.preview: the full text with no actions (Extract's preview). opts.inBook: inside a book page.
   function card(idea, opts = {}) {
     const read = !!S.read[idea.id];
     const stashed = isStashed(idea.id);
+    const tag = idea.kind === "news" ? "News" : idea.shared ? "Shared" : idea.mine ? "Yours" : idea.isNew ? "New" : idea.book && !opts.inBook ? "Book" : "";
+    const meta = (tag ? tag + " · " : "") + readSecs(idea) + " sec";
     let armed = false;
-    return h("article", { class: "card" + (read && !opts.preview ? " read" : "") },
-      h("div", { class: "eyebrow" }, idea.topic, idea.sub ? h("span", { class: "sub-tag" }, "› " + idea.sub) : null, h("span", { "aria-hidden": "true" }, "·"), readSecs(idea) + " sec read", idea.mine ? h("span", { class: "tag-new" }, "Yours") : null, idea.shared ? h("span", { class: "tag-new" }, "Shared") : null, idea.book ? h("span", { class: "tag-new" }, "Book") : null, idea.isNew ? h("span", { class: "tag-new" }, "New") : null),
-      h("h3", null, stashed ? h("span", { class: "hl" }, idea.title) : idea.title),
+    const acts = opts.preview ? null : [
+      canGoDeeper() ? h("button", { class: "ib", "aria-label": "Go deeper", title: "Go deeper", onclick: () => openDeeper(idea) }, icon("down")) : null,
+      h("button", { class: "ib" + (stashed ? " on" : ""), "aria-label": stashed ? "Stashed: change stashes" : "Stash", title: stashed ? "Stashed" : "Stash", onclick: () => openStashSheet(idea.id) }, icon("stash")),
+      h("button", { class: "ib", "aria-label": "Share", title: "Share", onclick: () => openShareSheet(idea) }, icon("share")),
+      idea.mine ? h("button", { class: "ib", "aria-label": "Delete this idea", title: "Delete", onclick: (e) => {
+        if (armed) return deleteIdea(idea.id);
+        armed = true; const b = e.currentTarget; b.style.color = "var(--warn)"; b.style.borderColor = "var(--warn)"; b.title = "Click again to delete"; toast("Tap the bin again to delete");
+        setTimeout(() => { armed = false; b.style.color = ""; b.style.borderColor = ""; }, 3000);
+      } }, icon("trash")) : null
+    ];
+    return h("article", { class: "card" + (opts.preview ? "" : " compact") + (read && !opts.preview ? " read" : ""),
+      onclick: opts.preview ? null : (e) => { if (!e.target.closest("button, a, input")) openIdea(idea); } },
+      h("div", { class: "card-top" }, h("span", { class: "tdot", style: `background:${topicColor(idea)}`, "aria-hidden": "true" }), h("span", { class: "card-topic" }, idea.topic + (idea.sub ? " · " + idea.sub : "")), h("span", { class: "card-meta" }, meta)),
+      h("h3", null, opts.preview ? idea.title : h("button", { class: "card-open", onclick: () => openIdea(idea) }, stashed ? h("span", { class: "hl" }, idea.title) : idea.title)),
       h("p", null, idea.body),
-      idea.kind === "news" && idea.url ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: idea.url, target: "_blank", rel: "noopener noreferrer", onclick: () => { track("newsClicks"); learn(idea, 2); } }, `${idea.source} · Read full article ↗`)
-      : idea.book && !opts.inBook ? h("a", { class: "source", style: "white-space:normal;color:var(--accent);text-decoration:none", href: "#book-" + idea.book }, idea.source + " ›")
-      : idea.source ? h("div", { class: "source", style: "white-space:normal" }, idea.source) : null,
-      opts.preview ? null : deeperLink(idea),
-      opts.preview ? null : h("div", { class: "card-foot" },
-        h("span", { style: "flex:1" }),
-        idea.mine ? h("button", { class: "icon-btn only", "aria-label": "Delete this idea", title: "Delete", onclick: (e) => {
-          if (armed) return deleteIdea(idea.id);
-          armed = true; const b = e.currentTarget; b.style.color = "var(--warn)"; b.style.borderColor = "var(--warn)"; b.title = "Tap again to delete"; toast("Tap the bin again to delete");
-          setTimeout(() => { armed = false; b.style.color = ""; b.style.borderColor = ""; }, 3000);
-        } }, icon("trash")) : null,
-        h("button", { class: "icon-btn only", "aria-label": "Share idea", title: "Share", onclick: () => openShareSheet(idea) }, icon("share")),
-        h("button", { class: "icon-btn" + (read ? " done" : ""), "aria-pressed": String(read), onclick: () => { markRead(idea.id); buzz(10); render(); } }, icon("check"), read ? "Read" : "Mark read"),
-        h("button", { class: "icon-btn" + (stashed ? " on" : ""), "aria-label": stashed ? "Change stashes" : "Stash this idea", onclick: () => openStashSheet(idea.id) }, icon("stash"), stashed ? "Stashed" : "Stash")
-      )
-    );
+      h("div", { class: "card-foot2" }, h("span", { class: "card-src" }, (idea.source || "").replace(/^Book · /, "")), acts));
   }
 
   // Stashed news must outlive the daily brief, so keep a copy of the story.
@@ -865,6 +888,7 @@ ${text}
 
   // ---------- views ----------
   let topicFilter = "All", subFilter = "All", query = "";
+  let allTopicsOpen = false;
   function viewFeed() {
     const q = query.trim().toLowerCase();
     const pool = allIdeas().filter(i =>
@@ -874,8 +898,14 @@ ${text}
     const ideas = orderedIdeas(pool);
     const unread = ideas.filter(i => !S.read[i.id]);
     const done = Math.min(readToday(), S.goal);
-    const chips = ["All", ...(allBooks().length ? ["From books"] : []), ...(S.mine.length ? ["Yours"] : []), ...TOPICS];
+    const mineCount = S.mine.filter(i => i.mine).length;
+    const liked = TOPICS.filter(t => (S.interests || []).includes(t)), others = TOPICS.filter(t => !liked.includes(t));
+    const chips = ["All", ...liked, ...(allBooks().length ? ["From books"] : []), ...(mineCount ? ["Yours"] : []), ...others];
     if (!chips.includes(topicFilter)) topicFilter = "All";
+    // Show the first few topics, plus the selected one; the rest sit behind "More topics".
+    const FIRST = 6;
+    const shownChips = allTopicsOpen ? chips : chips.filter((t, i) => i < FIRST || t === topicFilter);
+    const hiddenCount = chips.length - chips.filter((t, i) => i < FIRST || t === topicFilter).length;
     const subChips = subsOf(topicFilter).filter(s => allIdeas().some(i => i.topic === topicFilter && i.sub === s));
     if (subFilter !== "All" && !subChips.includes(subFilter)) subFilter = "All";
     const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
@@ -884,12 +914,13 @@ ${text}
       movedBanner(),
       accountNudge(),
       installBanner(),
-      h("h1", { class: "view-title" }, greeting()),
-      homeChoices(done),
+      h("div", { class: "home-head" }, h("h1", { class: "view-title" }, greeting()), h("p", { class: "home-sub" }, homeSub())),
+      homeHero(),
       newsChoiceCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
-        chips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; subFilter = "All"; render(); } }, t))),
+        shownChips.map(t => h("button", { class: "chip", "aria-pressed": String(topicFilter === t), onclick: () => { topicFilter = t; subFilter = "All"; render(); } }, t === "All" ? "For you" : t)),
+        hiddenCount ? h("button", { class: "chip more-topics", "aria-expanded": String(allTopicsOpen), onclick: () => { allTopicsOpen = !allTopicsOpen; render(); } }, allTopicsOpen ? "Fewer topics" : `More topics`, icon("chevDown")) : null),
       subChips.length ? h("div", { class: "chips sub-row", role: "toolbar", "aria-label": `Filter ${topicFilter} by subtopic` },
         ["All", ...subChips].map(s => h("button", { class: "chip sub-chip", "aria-pressed": String(subFilter === s), onclick: () => { subFilter = s; render(); } }, s === "All" ? `All ${topicFilter}` : s))) : null,
       ideas.length ? h("div", { class: "cards" }, ideas.map(i => card(i)))
@@ -918,6 +949,32 @@ ${text}
   function openIdeas() {
     S.lastChoice = "ideas"; save(); track("homeIdeas");
     startReading(null, "Ideas for you");
+  }
+  // The home screen's start: a dark "Ideas for you" panel with Start reading, and today's news beside it.
+  function homeHero() {
+    const news = briefStories();
+    const unreadNews = news.filter(n => !S.read[n.id]);
+    const unreadIdeas = unreadPool(new Set()).length;
+    const done = readToday();
+    const SHORT = { "Investing & Money": "investing", "Brain & Habits": "habits", "Time management": "time management", "Self-help": "self-help" };
+    const tops = (S.interests || []).filter(t => t !== "Current Affairs").slice(0, 3).map(t => SHORT[t] || t.toLowerCase());
+    const line = !unreadIdeas ? "You're all caught up. New ideas arrive every week."
+      : tops.length ? `Pick up where you left off: ${tops.length > 1 ? tops.slice(0, -1).join(", ") + " and " + tops[tops.length - 1] : tops[0]}.` : "Short reads from great books and articles, picked for you.";
+    const ideas = h("section", { class: "hero-ideas", "aria-label": "Ideas for you" },
+      h("span", { class: "hero-kicker" }, `Ideas for you · ${unreadIdeas} unread`),
+      h("h2", null, line),
+      h("div", { class: "hero-go" },
+        h("button", { class: "btn yellow", onclick: openIdeas, disabled: !unreadIdeas }, done >= S.goal ? "Keep reading" : "Start reading", icon("arrowRight")),
+        h("span", { class: "hint" }, "About 30 seconds each")));
+    if (!news.length) return h("div", { class: "home-hero" }, ideas);
+    const mins = Math.max(1, Math.round(unreadNews.length / 3));
+    const newsBtn = h("button", { class: "hero-news" + (unreadNews.length ? "" : " done"), onclick: openNews },
+      h("span", { class: "k" }, icon("news"), h("span", null, "Today's news")),
+      h("b", null, unreadNews.length ? `${unreadNews.length} ${unreadNews.length === 1 ? "story" : "stories"} in plain words, and why they matter` : "You're up to date with today's news"),
+      h("span", { class: "go" }, unreadNews.length ? `Read the brief · ${mins} min` : "Read again"),
+      h("span", { class: "news-short" }, h("b", null, "Today's news"), h("span", null, unreadNews.length ? `${unreadNews.length} ${unreadNews.length === 1 ? "story" : "stories"} · ${mins} min` : "Up to date")),
+      h("span", { class: "news-chev", "aria-hidden": "true" }, icon("right")));
+    return h("div", { class: "home-hero two" }, S.lastChoice === "news" ? [newsBtn, ideas] : [ideas, newsBtn]);
   }
   function homeChoices(done) {
     const news = briefStories();
@@ -950,7 +1007,15 @@ ${text}
 
   function greeting() {
     const hr = new Date().getHours();
-    return hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+    const g = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+    const name = (typeof ACC !== "undefined" && ACC?.name) ? ACC.name.split(" ")[0] : "";
+    return name ? `${g}, ${name}` : g;
+  }
+  function homeSub() {
+    const done = readToday();
+    if (done >= S.goal) return `Daily goal met: ${done} ideas today.`;
+    const left = S.goal - done;
+    return `${done} of ${S.goal} ideas today. ${left === 1 ? "One more" : left + " more"} ${liveStreak() > 0 ? "keeps your streak going." : "starts a streak."}`;
   }
 
   let draft = { title: "", text: "" }, preview = [], busy = false, ctl = null, statusMsg = "", statusErr = false;
@@ -1062,24 +1127,32 @@ ${text}
   // Shown by CSS only on wide screens (see app.css "wide screens").
   function railContent() {
     const done = Math.min(readToday(), S.goal);
+    const C = 2 * Math.PI * 27, frac = S.goal ? done / S.goal : 0;
+    const NS = "http://www.w3.org/2000/svg";
+    const ring = document.createElementNS(NS, "svg");
+    ring.setAttribute("width", "64"); ring.setAttribute("height", "64"); ring.setAttribute("viewBox", "0 0 64 64");
+    ring.setAttribute("role", "img"); ring.setAttribute("aria-label", `${done} of ${S.goal} ideas read today`);
+    const mk = (tag, attrs) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+    ring.append(
+      mk("circle", { cx: 32, cy: 32, r: 27, fill: "none", stroke: "var(--chip)", "stroke-width": 7 }),
+      mk("circle", { cx: 32, cy: 32, r: 27, fill: "none", stroke: "var(--good)", "stroke-width": 7, "stroke-linecap": "round", "stroke-dasharray": `${(frac * C).toFixed(1)} ${C.toFixed(1)}`, transform: "rotate(-90 32 32)" }));
+    const label = mk("text", { x: 32, y: 37, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "var(--ink)", "font-family": "var(--f-display)" });
+    label.textContent = `${done}/${S.goal}`; ring.append(label);
     const stashNames = Object.keys(S.stash).sort((a, b) => S.stash[b].length - S.stash[a].length).slice(0, 5);
+    const inbox = (typeof INBOX !== "undefined" ? INBOX : []).slice(0, 2);
     return [
       h("section", { class: "rail-card" },
         h("h2", { class: "rail-h" }, "Today"),
-        h("div", { class: "rail-streak" }, h("b", null, String(liveStreak())), h("span", null, "day streak")),
-        h("div", { class: "today-row" },
-          h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Reads today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
-          h("small", { class: "rail-small" }, `${done} / ${S.goal}`)),
+        h("div", { class: "rail-goal" }, ring, h("div", null, h("b", null, "Daily goal"), h("span", { class: "hint", style: "font-size:13.5px" }, done >= S.goal ? "Goal met. Nice work." : `${S.goal - done} to go`))),
         h("button", { class: "btn block", onclick: openIdeas }, done >= S.goal ? "Keep reading" : "Start reading")),
-      h("section", { class: "rail-card" },
-        h("h2", { class: "rail-h" }, "Last 12 weeks"),
-        h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, heatCells(12)),
-        h("a", { class: "rail-link", href: "#progress" }, "See your progress", icon("right"))),
+      inbox.length ? h("section", { class: "rail-card" },
+        h("h2", { class: "rail-h" }, "From your inbox"),
+        h("div", { class: "rail-mini" }, inbox.map(x => h("a", { href: "#inbox" }, h("b", null, x.idea?.title || "An idea"), h("span", null, `From ${x.from?.name || x.from?.email || "a friend"}${x.note ? ` · “${x.note.slice(0, 40)}${x.note.length > 40 ? "…" : ""}”` : ""}`))))) : null,
       h("section", { class: "rail-card" },
         h("h2", { class: "rail-h" }, "Your stashes"),
         stashNames.length ? h("div", { class: "rail-list" }, stashNames.map(n => h("button", { class: "rail-row", onclick: () => { openColl = n; renaming = false; if (location.hash === "#stashes") render(); else location.hash = "#stashes"; } },
           h("span", { class: "rail-row-name" }, n), h("span", { class: "rail-small" }, String(S.stash[n].length))))) : h("span", { class: "hint" }, "Stash ideas you like to find them here."),
-        h("a", { class: "rail-link", href: "#stashes" }, "All stashes", icon("right")))
+        h("a", { class: "rail-link", href: "#progress" }, "See your progress", icon("right")))
     ];
   }
   function sideFootContent() {
@@ -2107,11 +2180,13 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     if (IN_CLAUDE) return;
     try { const r = await fetch(ACC_API + "/v1/auth/status"); const j = await r.json(); if (!!j.open !== accountsOpen) { accountsOpen = !!j.open; if (!document.querySelector(".scrim")) render(); } } catch (e) {}
   }
-  function openSignIn() {
-    let step = "email", email = "", name = "", weekly = false, busy = false, resendAt = 0, err = "";
+  // after(): runs once when the sheet is done (signed in and synced, or closed), e.g. to show onboarding next.
+  function openSignIn(after) {
+    let step = "email", email = "", name = "", weekly = false, busy = false, resendAt = 0, err = "", finished = false;
     const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Sign in to Kernel" });
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } }, box);
-    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); };
+    const finish = () => { if (finished) return; finished = true; if (typeof after === "function") after(); };
+    const close = (signedIn) => { scrim.remove(); document.removeEventListener("keydown", esc); if (!signedIn) finish(); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     const errLine = () => err ? h("p", { class: "hint", role: "alert", style: "margin:0;color:var(--warn);font-size:14px" }, err) : null;
     async function send() {
@@ -2133,9 +2208,9 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       try {
         const r = await api("/v1/auth/verify", { method: "POST", body: JSON.stringify({ email, code, name, weekly }) });
         ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, plan: r.body.user.plan || "free", planNote: r.body.user.planNote || "", dirty: true };
-        saveAcc(); close();
+        saveAcc(); close(true);
         toast(r.body.isNew ? "Account created. Your reading is now backed up." : "Signed in. Syncing your reading…");
-        await syncNow(); await loadUsage(); loadInbox(); render();
+        await syncNow(); await loadUsage(); loadInbox(); render(); finish();
       } catch (e) { busy = false; err = e.message; draw(); }
     }
     function draw() {
@@ -2151,7 +2226,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
             h("label", { class: "check-row", for: "accWeekly", style: "border:0;padding:4px 0" }, h("input", { type: "checkbox", id: "accWeekly", checked: weekly, onchange: (e) => { weekly = e.target.checked; } }), h("span", { class: "hint", style: "font-size:14px" }, "Email me the weekly idea drop (optional)")),
             errLine(),
             h("button", { class: "btn block", type: "submit", disabled: busy }, busy ? "Sending…" : "Send me a code")),
-          h("button", { class: "btn ghost block", onclick: close }, "Not now"));
+          h("button", { class: "btn ghost block", onclick: () => close() }, "Not now"));
       } else {
         const codeIn = h("input", { id: "accCode", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "6-digit code", style: "font-family:var(--f-mono);font-size:24px;letter-spacing:.3em;text-align:center",
           oninput: (e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); e.target.value = v; if (v.length === 6) verify(v); } });
@@ -2204,12 +2279,10 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   // Home-screen card for people without an account, once sign-in is open.
   function accountNudge() {
     if (!accountsOn() || ACC || S.accountNudgeOff || OLD_HOST) return null;
-    return h("div", { class: "notice", style: "margin-top:4px" },
-      h("strong", null, "Keep your reading safe"),
-      h("span", null, "Create a free account to back up your stashes and streak and use Kernel on all your devices. Just your email and a one-time code."),
-      h("div", { class: "row" },
-        h("button", { class: "btn", onclick: openSignIn }, "Sign in or create account"),
-        h("button", { class: "btn ghost", onclick: () => { S.accountNudgeOff = true; save(); render(); toast("You can sign in any time in Settings."); } }, "Not now")));
+    return h("div", { class: "slim-bar", role: "region", "aria-label": "Create an account" },
+      h("span", null, h("b", null, "Keep your reading safe. "), "A free account backs up your stashes and streak on every device."),
+      h("button", { class: "btn", onclick: openSignIn }, "Sign in"),
+      h("button", { class: "x-btn", "aria-label": "Dismiss", title: "Not now", onclick: () => { S.accountNudgeOff = true; save(); render(); toast("You can sign in any time in Settings."); } }, icon("close")));
   }
   function accountSettings() {
     if (!accountsOn()) return null;
@@ -2485,6 +2558,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const s = liveStreak();
     const pill = document.getElementById("streakPill");
     pill.classList.toggle("live", S.lastDay === today());
+    pill.hidden = s === 0;
     document.getElementById("streakNum").textContent = String(s);
     document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const viewFn = route.startsWith("book-") ? () => viewBook(route.slice(5)) : VIEWS[v];
@@ -2530,7 +2604,10 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const moveCode = takeMoveFromHash();
   const openCode = takeOpenFromHash();
   const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
-  if (moveCode) moveIn(moveCode).then(firstSheet);
+  const entry = location.hash === "#start" || location.hash === "#signin" ? location.hash.slice(1) : null;
+  if (entry) history.replaceState(null, "", location.pathname + location.search + "#feed");
+  if (entry === "signin" && !IN_CLAUDE) openSignIn(firstSheet);
+  else if (moveCode) moveIn(moveCode).then(firstSheet);
   else if (openCode) openShared(openCode, firstSheet);
   else firstSheet();
   updateInboxBadges();
