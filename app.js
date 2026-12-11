@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "14 · 11 Dec 2026";
+  const APP_VERSION = "15 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -866,6 +866,7 @@ ${text}
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
     return [
       movedBanner(),
+      accountNudge(),
       installBanner(),
       h("h1", { class: "view-title" }, greeting()),
       homeChoices(done),
@@ -1892,7 +1893,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   async function loadAccountsStatus() {
     if (IN_CLAUDE) return;
-    try { const r = await fetch(ACC_API + "/v1/auth/status"); const j = await r.json(); if (!!j.open !== accountsOpen) { accountsOpen = !!j.open; if (current() === "settings") render(); } } catch (e) {}
+    try { const r = await fetch(ACC_API + "/v1/auth/status"); const j = await r.json(); if (!!j.open !== accountsOpen) { accountsOpen = !!j.open; if (!document.querySelector(".scrim")) render(); } } catch (e) {}
   }
   function openSignIn() {
     let step = "email", email = "", name = "", weekly = false, busy = false, resendAt = 0, err = "";
@@ -1958,6 +1959,16 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     document.body.append(scrim);
     document.addEventListener("keydown", esc);
     setTimeout(() => document.getElementById("accEmail")?.focus(), 50);
+  }
+  // Home-screen card for people without an account, once sign-in is open.
+  function accountNudge() {
+    if (!accountsOn() || ACC || S.accountNudgeOff || OLD_HOST) return null;
+    return h("div", { class: "notice", style: "margin-top:4px" },
+      h("strong", null, "Keep your reading safe"),
+      h("span", null, "Create a free account to back up your stashes and streak and use Kernel on all your devices. Just your email and a one-time code."),
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: openSignIn }, "Sign in or create account"),
+        h("button", { class: "btn ghost", onclick: () => { S.accountNudgeOff = true; save(); render(); toast("You can sign in any time in Settings."); } }, "Not now")));
   }
   function accountSettings() {
     if (!accountsOn()) return null;
@@ -2242,8 +2253,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
   }
   let lastView = current();
-  window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); syncNow(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
+  window.addEventListener("hashchange", () => { const v = current(); if (v === "settings" && !accountsOpen) loadAccountsStatus(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
