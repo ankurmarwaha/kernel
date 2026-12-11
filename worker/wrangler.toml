@@ -17,7 +17,7 @@ id = "b247b8ab8a824e939b353c16427d99b9"
 [vars]
 # "1" switches sign-in on. Sign-in codes are emailed through Resend (free plan), which needs the
 # secret RESEND_API_KEY (npx.cmd wrangler secret put RESEND_API_KEY) and kernelreads.com verified in Resend.
-ACCOUNTS_OPEN = "0"
+ACCOUNTS_OPEN = "1"
 MAIL_FROM = "hello@kernelreads.com"
 # Units per invite per day. Costs: suggestion 1, extract 1, chapter list 1, quick chapter 1, book 2, deep dive 3.
 DAILY_UNITS = "10"
