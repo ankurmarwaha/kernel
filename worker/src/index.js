@@ -26,6 +26,7 @@ import { installPage, profileResponse } from "./install.js";
 import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 import { handleMoveCreate, handleMoveFetch } from "./move.js";
 import { handleAccounts } from "./accounts.js";
+import { resolveCaller, charge, usageFor, sharedKey } from "./access.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -69,27 +70,11 @@ function validInvite(env, code) {
   return inviteList(env).includes(code);
 }
 
-async function addUsage(env, invite, units) {
-  const day = today();
-  const userKey = `u:${day}:${invite}`, allKey = `g:${day}`;
-  const [u, g] = await Promise.all([env.USAGE.get(userKey), env.USAGE.get(allKey)]);
-  const used = Number(u || 0), usedAll = Number(g || 0);
-  const perInvite = Number(env.DAILY_UNITS || 20), global = Number(env.GLOBAL_DAILY_UNITS || 300);
-  if (used + units > perInvite) return { ok: false, code: "beta_limit" };
-  if (usedAll + units > global) return { ok: false, code: "beta_busy" };
-  // KV is eventually consistent, so these counts are approximate. That's fine for a small beta;
-  // the spending limit in the Anthropic Console is the hard stop.
-  const ttl = 60 * 60 * 48;
-  await Promise.all([
-    env.USAGE.put(userKey, String(used + units), { expirationTtl: ttl }),
-    env.USAGE.put(allKey, String(usedAll + units), { expirationTtl: ttl })
-  ]);
-  return { ok: true };
-}
 
 async function handleClaude(req, env) {
-  const invite = req.headers.get("X-Kernel-Invite") || "";
-  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  // A signed-in account (Free or Premium) or a beta invite code. See access.js for the limits.
+  const caller = await resolveCaller(req, env, validInvite);
+  if (!caller) return fail(req, env, 401, req.headers.get("X-Kernel-Invite") ? "invite_invalid" : "signed_out", "Sign in to use this.");
   let body;
   try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
   const kind = KINDS[body?.kind] ? body.kind : null;
@@ -98,8 +83,16 @@ async function handleClaude(req, env) {
   const k = KINDS[kind];
   if (prompt.length > k.maxPrompt) return fail(req, env, 413, "too_long", "That text is too long for the beta.");
 
-  const usage = await addUsage(env, invite, k.units);
-  if (!usage.ok) return fail(req, env, 429, usage.code, usage.code === "beta_limit" ? "Daily limit reached." : "The beta is at its daily limit.");
+  // Someone already asked for exactly this book? Serve it free.
+  const shareKey = await sharedKey(kind, prompt);
+  if (shareKey) {
+    const hit = await env.USAGE.get(shareKey);
+    if (hit) return json(req, env, 200, { text: hit, shared: true });
+  }
+
+  const usage = await charge(env, caller, kind, k.units);
+  if (!usage.ok) return fail(req, env, usage.code === "premium_only" ? 403 : 429, usage.code, usage.message);
+  const refundThen = async (resp) => { await usage.refund(); return resp; };
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   let res;
@@ -115,22 +108,23 @@ async function handleClaude(req, env) {
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
       console.error("Anthropic rejected the server's API key", e.status);
-      return fail(req, env, 502, "server_key", "The beta server's API key isn't working.");
+      return refundThen(fail(req, env, 502, "server_key", "The beta server's API key isn't working."));
     }
-    if (e instanceof Anthropic.RateLimitError) return fail(req, env, 429, "rate_limited", "Claude is busy. Try again in a minute.");
+    if (e instanceof Anthropic.RateLimitError) return refundThen(fail(req, env, 429, "rate_limited", "Claude is busy. Try again in a minute."));
     if (e instanceof Anthropic.BadRequestError) {
       const credit = /credit|balance|billing|limit/i.test(String(e.message));
       console.error("Bad request", e.status, String(e.message).slice(0, 300));
-      return fail(req, env, credit ? 402 : 400, credit ? "beta_busy" : "upstream", credit ? "The beta has used its budget." : "Claude couldn't handle that request.");
+      return refundThen(fail(req, env, credit ? 402 : 400, credit ? "beta_busy" : "upstream", credit ? "The beta has used its budget." : "Claude couldn't handle that request."));
     }
-    if (e instanceof Anthropic.APIConnectionError) return fail(req, env, 502, "network", "Couldn't reach Claude.");
+    if (e instanceof Anthropic.APIConnectionError) return refundThen(fail(req, env, 502, "network", "Couldn't reach Claude."));
     console.error("Upstream error", e?.status, String(e?.message || e).slice(0, 300));
-    return fail(req, env, 502, "upstream", "Claude had a problem. Try again.");
+    return refundThen(fail(req, env, 502, "upstream", "Claude had a problem. Try again."));
   }
 
-  if (res.stop_reason === "refusal") return fail(req, env, 200, "refused", "Claude declined this request.");
+  if (res.stop_reason === "refusal") return refundThen(fail(req, env, 200, "refused", "Claude declined this request."));
   const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
-  if (!text.trim()) return fail(req, env, 200, "empty_completion", "Nothing came back.");
+  if (!text.trim()) return refundThen(fail(req, env, 200, "empty_completion", "Nothing came back."));
+  if (shareKey) await env.USAGE.put(shareKey, text, { expirationTtl: 60 * 60 * 24 * 365 });
   return json(req, env, 200, { text });
 }
 
@@ -204,6 +198,10 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req, env) });
 
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
+    if (req.method === "GET" && url.pathname === "/v1/usage") {
+      const caller = await resolveCaller(req, env, validInvite);
+      return caller ? json(req, env, 200, await usageFor(env, caller)) : fail(req, env, 401, "signed_out", "Sign in to see your usage.");
+    }
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
 
@@ -225,7 +223,7 @@ export default {
     }
 
     // Go deeper (explainer, cached for everyone) and weekly idea drops.
-    if (req.method === "POST" && url.pathname === "/v1/deeper") return handleDeeper(req, env, { fail, json, validInvite, addUsage });
+    if (req.method === "POST" && url.pathname === "/v1/deeper") return handleDeeper(req, env, { fail, json, validInvite, resolveCaller, charge });
     if (req.method === "GET" && url.pathname === "/v1/drops") return json(req, env, 200, await serveDrops(env, ctx));
 
     // Public: the cached daily brief (no invite needed; nothing is generated per request).

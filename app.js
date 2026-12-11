@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "18 · 11 Dec 2026";
+  const APP_VERSION = "19 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -408,7 +408,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     if (S.deepCache?.[item.id]) return S.deepCache[item.id];
     const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/deeper", {
       method: "POST", signal,
-      headers: { "Content-Type": "application/json", ...(S.inviteCode ? { "X-Kernel-Invite": S.inviteCode } : {}) },
+      headers: aiHeaders(),
       body: JSON.stringify({ id: item.id, title: item.title, body: item.body, topic: item.topic, sub: item.sub || "", source: item.source || "" })
     });
     let data = null; try { data = await r.json(); } catch (e) {}
@@ -537,8 +537,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       if (ctl.signal.aborted) return;
       if (!panel.isConnected) return;
       body.replaceChildren(h("p", { class: "status err" },
-        e?.code === "invite_invalid" ? "Going deeper on your own ideas needs your invite code. Add it in Settings → Beta invite."
-          : e?.code === "beta_limit" ? "You've reached today's limit. It resets tomorrow."
+        e?.code === "invite_invalid" || e?.code === "signed_out" ? "Sign in with your email (it's free) to go deeper on your own ideas."
+          : e?.code === "beta_limit" || e?.code === "daily_limit" ? "You've reached today's limit. It resets tomorrow."
           : e?.code === "refused" ? "Claude declined to expand on this one."
           : "Couldn't load the explainer. Check your connection and try again."), ...extras());
     });
@@ -748,7 +748,12 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     auth: "Your API key was rejected. Check it in Settings.",
     credit: "Your Anthropic account is out of credit or over its spending limit.",
     network: "Couldn't reach Claude. Check your connection and try again.",
-    no_key: "Add your invite code or an Anthropic API key in Settings to use Claude.",
+    no_key: "Sign in with your email (it's free) to use this.",
+    signed_out: "Sign in with your email (it's free) to use this.",
+    premium_only: "Chapter summaries and deep dives are part of Premium.",
+    free_books_used: "You've used this month's free book summaries. Premium gives you unlimited summaries. Books already in the library stay free.",
+    free_extracts_used: "You've used this month's free article extracts. Premium gives you unlimited extracts.",
+    daily_limit: "You've reached today's limit. It resets tomorrow.",
     invite_invalid: "That invite code isn't working. Check it in Settings, or ask the person who invited you.",
     beta_limit: "You've reached today's beta limit. It resets tomorrow.",
     beta_busy: "The beta has reached its limit for today. Try again tomorrow.",
@@ -794,15 +799,17 @@ ${text}
   let sdkP = null;
   const getSdk = () => (sdkP ||= import(SDK_URL).catch((e) => { sdkP = null; throw e; }));
 
-  // Beta server (Cloudflare Worker in /worker). Friends with an invite code use it, so they need no API key.
-  const aiReady = () => IN_CLAUDE || !!S.apiKey || (!!BETA_SERVER && !!S.inviteCode);
+  // Kernel's server (Cloudflare Worker in /worker) calls Claude with the owner's key. Signed-in accounts
+  // (Free or Premium, with limits) and beta invite codes use it, so nobody needs their own API key.
+  const aiHeaders = () => ({ "Content-Type": "application/json", ...(S.inviteCode ? { "X-Kernel-Invite": S.inviteCode } : {}), ...(ACC?.token ? { Authorization: "Bearer " + ACC.token } : {}) });
+  const aiReady = () => IN_CLAUDE || !!S.apiKey || (!!BETA_SERVER && (!!S.inviteCode || !!ACC));
 
   async function runViaBeta(prompt, signal, kind) {
     let res;
     try {
       res = await fetch(BETA_SERVER.replace(/\/$/, "") + "/v1/claude", {
         method: "POST", signal,
-        headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode },
+        headers: aiHeaders(),
         body: JSON.stringify({ kind, prompt })
       });
     } catch (e) {
@@ -811,8 +818,9 @@ ${text}
     }
     let data = null;
     try { data = await res.json(); } catch (e) {}
-    if (!res.ok || data?.error) throw { code: data?.error?.code || (res.status === 401 ? "invite_invalid" : res.status === 429 ? "beta_limit" : "upstream"), message: data?.error?.message };
+    if (!res.ok || data?.error) throw { code: data?.error?.code || (res.status === 401 ? (ACC ? "signed_out" : "invite_invalid") : res.status === 429 ? "beta_limit" : "upstream"), message: data?.error?.message };
     if (typeof data?.text !== "string" || !data.text.trim()) throw { code: "empty_completion" };
+    setTimeout(loadUsage, 500);
     return parseJsonLoose(data.text);
   }
 
@@ -824,7 +832,7 @@ ${text}
       if (!sample) throw { code: "unavailable" };
       return await sample.json(prompt, { signal });
     }
-    if (!S.apiKey && BETA_SERVER && S.inviteCode) return runViaBeta(prompt, signal, kind);
+    if (!S.apiKey && BETA_SERVER && (S.inviteCode || ACC)) return runViaBeta(prompt, signal, kind);
     if (!S.apiKey) throw { code: "no_key" };
     let mod;
     try { mod = await getSdk(); } catch (e) { throw { code: "network" }; }
@@ -982,9 +990,7 @@ ${text}
     return [
       h("h1", { class: "view-title" }, "Extract ideas"),
       h("p", { class: "lede" }, "Paste something you read. Claude pulls out the key ideas as short cards you can keep."),
-      needsKey ? h("div", { class: "notice" },
-        h("span", null, "To extract ideas with Claude, add the invite code you were given, or your own Anthropic API key."),
-        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add invite code"))) : null,
+      needsKey ? signInNotice("To extract ideas from what you read, sign in with your email. It's free.") : allowanceLine("extracts"),
       h("label", { class: "field", for: "srcTitle" }, "Source title", titleIn),
       h("label", { class: "field", for: "srcText" }, "Text", textIn, counter),
       h("div", { class: "row" },
@@ -1270,9 +1276,7 @@ ${have ? `Leave out these, which the reader already has: ${have}.\n` : ""}Reply 
     return [
       h("h1", { class: "view-title" }, "Books"),
       h("p", { class: "lede" }, "Get the key ideas of any nonfiction book in about 5 minutes."),
-      needsKey ? h("div", { class: "notice" },
-        h("span", null, "The Kernel library below is free to read. To summarize other books with Claude, add the invite code you were given, or your own Anthropic API key."),
-        h("div", { class: "row" }, h("a", { class: "btn", href: "#settings" }, "Add invite code"))) : null,
+      needsKey ? signInNotice("The Kernel library below is free to read. To summarize any other book, sign in with your email. It's free.") : allowanceLine("books"),
       h("section", { class: "group", "aria-label": "Summarize a book" },
         h("h3", null, "Summarize a book"),
         h("label", { class: "field", for: "bookTitle", style: "margin:0" }, "Title", titleIn),
@@ -1451,7 +1455,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("div", { class: "row" },
           h("button", { class: "btn ghost", disabled: CH.busy || needsKey, onclick: () => findChapters(b) }, busyHere ? "Finding chapters…" : "Find chapters"),
           busyHere ? h("button", { class: "btn ghost", onclick: () => CH.ctl?.abort() }, "Stop") : null),
-        needsKey ? h("span", { class: "hint" }, "Add your invite code or API key in Settings first.") : null,
+        needsKey ? h("span", { class: "hint" }, "Sign in with your email first (Settings → Account).") : USAGE_INFO?.tier === "free" ? h("span", { class: "hint" }, "Chapter summaries are part of Premium.") : null,
         statusEl);
     }
     if (!mine) Object.assign(CH, { bookId: b.id, idx: 0, status: "", err: false, ownText: "" });
@@ -1944,7 +1948,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       if (!u || !ACC) return;
       const changed = u.plan !== ACC.plan || u.name !== ACC.name || (u.planNote || "") !== (ACC.planNote || "");
       Object.assign(ACC, { name: u.name, weekly: u.weekly, plan: u.plan || "free", planNote: u.planNote || "" }); saveAcc();
-      if (changed && !document.querySelector(".scrim")) render();
+      if (changed) { loadUsage(); if (!document.querySelector(".scrim")) render(); }
     } catch (e) {}
   }
   const isPremium = () => ACC?.plan === "premium";
@@ -1980,7 +1984,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, plan: r.body.user.plan || "free", planNote: r.body.user.planNote || "", dirty: true };
         saveAcc(); close();
         toast(r.body.isNew ? "Account created. Your reading is now backed up." : "Signed in. Syncing your reading…");
-        await syncNow(); render();
+        await syncNow(); await loadUsage(); render();
       } catch (e) { busy = false; err = e.message; draw(); }
     }
     function draw() {
@@ -2017,6 +2021,35 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     document.addEventListener("keydown", esc);
     setTimeout(() => document.getElementById("accEmail")?.focus(), 50);
   }
+  // What a signed-in person has left this month (Free) or today. Loaded from the server.
+  let USAGE_INFO = null;
+  async function loadUsage() {
+    if (IN_CLAUDE || !BETA_SERVER || (!ACC && !S.inviteCode) || S.apiKey) { USAGE_INFO = null; return; }
+    try {
+      const r = await fetch(ACC_API + "/v1/usage", { headers: aiHeaders() });
+      if (!r.ok) return;
+      const j = await r.json();
+      const before = JSON.stringify(USAGE_INFO); USAGE_INFO = j;
+      if (before !== JSON.stringify(j) && ["books", "create"].includes(current().replace(/^book-.*/, "books")) && !document.querySelector(".scrim, .focus")) render();
+    } catch (e) {}
+  }
+  function allowanceLine(which) {
+    const u = USAGE_INFO;
+    if (!u) return null;
+    if (u.tier === "premium") return h("p", { class: "hint allowance" }, h("span", { class: "plan-badge small" }, "Premium"), " Unlimited summaries and extracts, up to a fair-use limit each day.");
+    if (u.tier !== "free") return null;
+    const x = which === "books" ? u.books : u.extracts;
+    if (!x) return null;
+    const left = Math.max(0, x.limit - x.used);
+    const noun = which === "books" ? (x.limit === 1 ? "book summary" : "book summaries") : (x.limit === 1 ? "article extract" : "article extracts");
+    return h("p", { class: "hint allowance" + (left ? "" : " out") }, `${left} of ${x.limit} free ${noun} left this month.`,
+      which === "books" ? " Books already in the library are always free." : "", " Premium is unlimited.");
+  }
+  function signInNotice(text) {
+    return h("div", { class: "notice" }, h("span", null, text),
+      h("div", { class: "row" }, accountsOn() ? h("button", { class: "btn", onclick: openSignIn }, "Sign in or create account") : h("a", { class: "btn", href: "#settings" }, "Add invite code")));
+  }
+
   // Home-screen card for people without an account, once sign-in is open.
   function accountNudge() {
     if (!accountsOn() || ACC || S.accountNudgeOff || OLD_HOST) return null;
@@ -2046,7 +2079,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("button", { class: "btn ghost", onclick: async () => {
           await syncNow();
           try { await api("/v1/auth/logout", { method: "POST" }); } catch (e) {}
-          ACC = null; saveAcc(); toast("Signed out. Your reading stays on this device."); render();
+          ACC = null; saveAcc(); USAGE_INFO = null; loadUsage(); toast("Signed out. Your reading stays on this device."); render();
         } }, "Sign out"),
         h("button", { class: "btn danger", onclick: async (e) => {
           if (!delArmed) { delArmed = true; e.currentTarget.textContent = "Tap again to delete your account"; return; }
@@ -2199,9 +2232,9 @@ Give 4 to 6 sections that follow the order of the chapter.`;
             S.statsOn = e.target.checked; if (!S.statsOn) S.statsPending = {}; save(); toast(S.statsOn ? "Usage stats are on" : "Usage stats are off");
           } }),
           h("span", null, "Share anonymous usage stats", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read. Never titles or anything you type.")))),
-      IN_CLAUDE ? null : h("section", { class: "group" },
-        h("h3", null, "Your own API key (optional)"),
-        h("span", { class: "hint" }, "Kernel uses your own Anthropic API key to call Claude. The key is stored only on this device and sent only to Anthropic. Each extraction costs a few cents. Get a key at console.anthropic.com."),
+      IN_CLAUDE ? null : h("section", { class: "group" }, h("details", { class: "more", open: !!S.apiKey }, h("summary", null, "Advanced: use your own Anthropic API key"),
+        h("div", { style: "display:grid;gap:12px;margin-top:12px" },
+        h("span", { class: "hint" }, "You don't need this: signed-in accounts use Kernel's own access to Claude. If you add your own key, Kernel uses it instead, with no limits. The key is stored only on this device and sent only to Anthropic, and Anthropic bills you for what you use."),
         h("div", { class: "key-state", style: `color:${S.apiKey ? "var(--good)" : "var(--muted)"}` }, S.apiKey ? `Key saved (ends in ${S.apiKey.slice(-4)})` : "No key saved"),
         h("form", { class: "row", onsubmit: (e) => {
           e.preventDefault();
@@ -2209,7 +2242,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           if (!/^sk-ant-/.test(v)) { toast("That doesn't look like an Anthropic key (it starts with sk-ant-)."); return; }
           S.apiKey = v; save(); toast("API key saved"); render();
         } }, h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, keyIn), h("button", { class: "btn", type: "submit" }, "Save")),
-        S.apiKey ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.apiKey = ""; save(); toast("API key removed"); render(); } }, "Remove key")) : null),
+        S.apiKey ? h("div", null, h("button", { class: "btn ghost", onclick: () => { S.apiKey = ""; save(); toast("API key removed"); render(); } }, "Remove key")) : null))),
       IN_CLAUDE ? null : h("section", { class: "group" },
         h("h3", null, "Install"),
         isStandalone() ? h("span", { class: "hint" }, "Kernel is installed on this device.") : installHelp()),
@@ -2317,7 +2350,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v === "settings" && !accountsOpen) loadAccountsStatus(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
@@ -2346,7 +2379,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const moveCode = takeMoveFromHash();
   const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
   if (moveCode) moveIn(moveCode).then(firstSheet); else firstSheet();
-  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe();
+  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {

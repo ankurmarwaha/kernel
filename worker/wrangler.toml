@@ -19,6 +19,12 @@ id = "b247b8ab8a824e939b353c16427d99b9"
 # secret RESEND_API_KEY (npx.cmd wrangler secret put RESEND_API_KEY) and kernelreads.com verified in Resend.
 ACCOUNTS_OPEN = "1"
 MAIL_FROM = "hello@kernelreads.com"
+# Account limits (see src/access.js). Free: monthly book summaries and article extracts, plus small
+# daily units; chapters and deep dives are Premium. Premium: a daily fair-use cap in units.
+FREE_BOOKS_PER_MONTH = "3"
+FREE_EXTRACTS_PER_MONTH = "5"
+FREE_DAILY_UNITS = "10"
+PREMIUM_DAILY_UNITS = "40"
 # Units per invite per day. Costs: suggestion 1, extract 1, chapter list 1, quick chapter 1, book 2, deep dive 3.
 DAILY_UNITS = "10"
 # Units for everyone together per day.

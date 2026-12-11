@@ -95,7 +95,7 @@ function codeEmail(code) {
   return { subject: `${code} is your Kernel code`, text, html };
 }
 
-async function sessionFrom(req, env) {
+export async function sessionFrom(req, env) {
   const m = (req.headers.get("Authorization") || "").match(/^Bearer ([a-f0-9]{64})$/);
   if (!m) return null;
   const hash = await sha256(m[1]);

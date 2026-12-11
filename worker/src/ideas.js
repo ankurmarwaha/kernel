@@ -190,17 +190,17 @@ export async function handleDeeper(req, env, h) {
   let key;
   if (item) key = `deep:${id}`;
   else {
-    // A person's own idea or summary: needs an invite code, costs 1 unit, cached by its text.
-    const invite = req.headers.get("X-Kernel-Invite") || "";
-    if (!h.validInvite(env, invite)) return h.fail(req, env, 401, "invite_invalid", "Going deeper on your own ideas needs an invite code.");
+    // A person's own idea or summary: needs an account or invite code, costs 1 unit, cached by its text.
+    const caller = await h.resolveCaller(req, env, h.validInvite);
+    if (!caller) return h.fail(req, env, 401, req.headers.get("X-Kernel-Invite") ? "invite_invalid" : "signed_out", "Sign in to go deeper on your own ideas.");
     const title = clean(body?.title, 160), text = clean(body?.body, 2500);
     if (!title || !text) return h.fail(req, env, 400, "bad_request", "Missing idea text.");
     item = { kind: "idea", topic: clean(body?.topic, 60) || "General", sub: clean(body?.sub, 60) || null, title, body: text, source: clean(body?.source, 160) };
     key = `deep:own:${await sha(item.title + "\n" + item.body)}`;
     const cached = await env.USAGE.get(key);
     if (cached) return h.json(req, env, 200, JSON.parse(cached));
-    const usage = await h.addUsage(env, invite, 1);
-    if (!usage.ok) return h.fail(req, env, 429, usage.code, "Daily limit reached.");
+    const usage = await h.charge(env, caller, "deeper", 1);
+    if (!usage.ok) return h.fail(req, env, 429, usage.code, usage.message);
   }
   const cached = await env.USAGE.get(key);
   if (cached) return h.json(req, env, 200, JSON.parse(cached));
