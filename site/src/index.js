@@ -43,7 +43,11 @@ ${noindex ? '<meta name="robots" content="noindex">' : ""}
   :root { --bg:#f3f4f7; --surface:#fff; --ink:#18223a; --muted:#5d6680; --line:#dde1ea; --accent:#2b47c9; --mark:#ffe15a; --mark-ink:#2a2405; color-scheme: light dark; }
   @media (prefers-color-scheme: dark) { :root { --bg:#10131b; --surface:#181c27; --ink:#e8ebf3; --muted:#9aa3ba; --line:#2a3042; --accent:#8ea2ff; --mark:#e8c93f; --mark-ink:#1d1803; } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; }
+  :root { --doodles: url("/icons/doodles.svg"); }
+  @media (prefers-color-scheme: dark) { :root { --doodles: url("/icons/doodles-light.svg"); } }
+  body { margin: 0; color: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; background-color: var(--bg);
+    background-image: var(--doodles), radial-gradient(700px 360px at 10% -5%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%), radial-gradient(600px 340px at 95% 0%, color-mix(in srgb, var(--mark) 18%, transparent), transparent 70%);
+    background-size: 420px 420px, 100% 100%, 100% 100%; background-repeat: repeat, no-repeat, no-repeat; }
   main { max-width: 640px; margin: 0 auto; padding: 28px 20px 56px; display: grid; gap: 22px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 24px; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
   .dot { width: 15px; height: 15px; border-radius: 50% 50% 50% 0; background: var(--mark); transform: rotate(-45deg); box-shadow: inset 0 0 0 2px var(--ink); }

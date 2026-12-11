@@ -578,3 +578,21 @@ svg.logo { width: 22px; height: 22px; flex: none; }
 .rail-mini b { font-size: 14.5px; line-height: 1.3; }
 .rail-mini span { font-size: 12.5px; color: var(--muted); }
 .rail-h { font-family: var(--f-display); text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; }
+
+/* ---------- background: soft colour glows and a faint pattern of hand-drawn reading doodles ----------
+   icons/doodles.svg (dark lines, light theme) and icons/doodles-light.svg (light lines, dark theme).
+   Cards and panels stay plain so text keeps full contrast. */
+:root { --doodles: url("icons/doodles.svg"); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --doodles: url("icons/doodles-light.svg"); } }
+:root[data-theme="dark"] { --doodles: url("icons/doodles-light.svg"); }
+body, .focus, .onboard, .deeper {
+  background-color: var(--bg);
+  background-image:
+    var(--doodles),
+    radial-gradient(900px 420px at 12% -6%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    radial-gradient(760px 380px at 96% 0%, color-mix(in srgb, var(--mark) 16%, transparent), transparent 70%);
+  background-size: 420px 420px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+body { background-attachment: scroll, fixed, fixed; }
+header.top { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }

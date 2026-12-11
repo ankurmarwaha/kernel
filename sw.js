@@ -1,10 +1,10 @@
 ﻿// Kernel service worker: makes the app open offline.
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = "kernel-v21";
+const VERSION = "kernel-v22";
 const SHELL = [
   "./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest",
   "./library/investing.json", "./library/brain-habits.json", "./library/time-management.json", "./library/self-help.json",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
+  "./icons/icon-192.png", "./icons/doodles.svg", "./icons/doodles-light.svg", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (e) => {
