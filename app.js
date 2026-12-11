@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "15 · 11 Dec 2026";
+  const APP_VERSION = "16 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -529,7 +529,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
           stashBtn,
           isNews ? null : h("button", { class: "icon-btn only", "aria-label": "Share", onclick: () => openShareSheet(item) }, icon("share")),
           likeButtons(item)),
-        i === 0 && !S.reelHintSeen ? h("div", { class: "reel-hint", "aria-hidden": "true" }, icon("right"), "Swipe up for the next read") : null);
+        i === 0 && !S.reelHintSeen ? h("div", { class: "reel-hint", "aria-hidden": "true" }, icon("right"), window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Scroll or press ↓ for the next read" : "Swipe up for the next read") : null);
       return h("section", { class: "reel-item", "data-i": String(i) }, card);
     }
 
@@ -1032,16 +1032,52 @@ ${text}
     ];
   }
 
-  function viewProgress() {
-    const totalRead = Object.keys(S.read).length;
-    // 12-week heatmap, columns are weeks (Sun..Sat), ending this week
-    const end = new Date(); const start = new Date(); start.setDate(end.getDate() - end.getDay() - 7 * 11);
+  // Heatmap cells: columns are weeks (Sun..Sat), ending this week.
+  function heatCells(weeks = 12) {
+    const end = new Date(); const start = new Date(); start.setDate(end.getDate() - end.getDay() - 7 * (weeks - 1));
     const cells = [];
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       const k = ymd(d), n = S.days[k] || 0;
       const lvl = n === 0 ? "" : n < Math.ceil(S.goal / 2) ? "l1" : n < S.goal ? "l2" : "l3";
       cells.push(h("i", { class: lvl + (k === today() ? " now" : ""), title: `${k}: ${n} read` }));
     }
+    return cells;
+  }
+
+  // ---------- wide screens: side panel and sidebar account ----------
+  // Shown by CSS only on wide screens (see app.css "wide screens").
+  function railContent() {
+    const done = Math.min(readToday(), S.goal);
+    const stashNames = Object.keys(S.stash).sort((a, b) => S.stash[b].length - S.stash[a].length).slice(0, 5);
+    return [
+      h("section", { class: "rail-card" },
+        h("h2", { class: "rail-h" }, "Today"),
+        h("div", { class: "rail-streak" }, h("b", null, String(liveStreak())), h("span", null, "day streak")),
+        h("div", { class: "today-row" },
+          h("div", { class: "goal-bar", role: "progressbar", "aria-label": "Reads today", "aria-valuemin": "0", "aria-valuemax": String(S.goal), "aria-valuenow": String(done) }, h("span", { style: `width:${done / S.goal * 100}%` })),
+          h("small", { class: "rail-small" }, `${done} / ${S.goal}`)),
+        h("button", { class: "btn block", onclick: openIdeas }, done >= S.goal ? "Keep reading" : "Start reading")),
+      h("section", { class: "rail-card" },
+        h("h2", { class: "rail-h" }, "Last 12 weeks"),
+        h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, heatCells(12)),
+        h("a", { class: "rail-link", href: "#progress" }, "See your progress", icon("right"))),
+      h("section", { class: "rail-card" },
+        h("h2", { class: "rail-h" }, "Your stashes"),
+        stashNames.length ? h("div", { class: "rail-list" }, stashNames.map(n => h("button", { class: "rail-row", onclick: () => { openColl = n; renaming = false; if (location.hash === "#stashes") render(); else location.hash = "#stashes"; } },
+          h("span", { class: "rail-row-name" }, n), h("span", { class: "rail-small" }, String(S.stash[n].length))))) : h("span", { class: "hint" }, "Stash ideas you like to find them here."),
+        h("a", { class: "rail-link", href: "#stashes" }, "All stashes", icon("right")))
+    ];
+  }
+  function sideFootContent() {
+    if (!accountsOn()) return [];
+    if (!ACC) return [h("p", { class: "hint", style: "margin:0 0 8px" }, "Back up your reading and use Kernel on all your devices."), h("button", { class: "btn block", onclick: openSignIn }, "Sign in")];
+    return [h("a", { class: "side-account", href: "#settings" }, h("span", { class: "side-avatar", "aria-hidden": "true" }, (ACC.name || ACC.email || "?").slice(0, 1).toUpperCase()),
+      h("span", { class: "side-account-meta" }, h("b", null, ACC.name || "Your account"), h("span", null, ACC.email)))];
+  }
+
+  function viewProgress() {
+    const totalRead = Object.keys(S.read).length;
+    const cells = heatCells(12);
     const byTopic = TOPICS.map(t => ({ t, n: Object.keys(S.read).filter(id => ideaById(id)?.topic === t).length }));
     const max = Math.max(1, ...byTopic.map(x => x.n));
     const best = Math.max(0, ...Object.values(S.days));
@@ -2245,7 +2281,11 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     document.getElementById("streakNum").textContent = String(s);
     document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const viewFn = route.startsWith("book-") ? () => viewBook(route.slice(5)) : VIEWS[v];
-    document.getElementById("view").replaceChildren(...[viewFn()].flat(4).filter(Boolean));
+    const main = document.getElementById("view");
+    main.dataset.view = route.startsWith("book-") ? "book" : v;
+    main.replaceChildren(...[viewFn()].flat(4).filter(Boolean));
+    document.getElementById("rail")?.replaceChildren(...railContent().flat(4).filter(Boolean));
+    document.getElementById("sideFoot")?.replaceChildren(...sideFootContent());
   }
   function renderKeepFocus(id) {
     const el = document.getElementById(id); const pos = el?.selectionStart;

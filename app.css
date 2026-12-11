@@ -365,3 +365,93 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 .step-dots i.on { background: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- wide screens: sidebar, wide content and a side panel ----------
+   Phones keep the single column and bottom tabs above. */
+.side-brand, .side-only, .rail, nav.tabs a.side-brand, nav.tabs .side-only { display: none; }
+.rail-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+.rail-h { margin: 0; font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rail-streak { display: flex; align-items: baseline; gap: 8px; }
+.rail-streak b { font-size: 40px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.rail-streak span { color: var(--muted); }
+.rail-small { font-family: var(--f-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rail-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; font-size: 14px; color: var(--accent); text-decoration: none; justify-self: start; }
+.rail-link svg.i { width: 15px; height: 15px; }
+.rail-list { display: grid; gap: 2px; }
+.rail-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: transparent; border-radius: 10px; padding: 9px 10px; margin: 0 -10px; text-align: left; font-weight: 500; }
+.rail-row:hover { background: var(--chip); }
+.rail-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .heat-grid { grid-template-rows: repeat(7, 13px); grid-auto-columns: 13px; gap: 4px; }
+.side-account { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); padding: 8px; border-radius: 12px; }
+.side-account:hover { background: var(--chip); }
+.side-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--mark); color: var(--mark-ink); display: grid; place-items: center; font-weight: 800; flex: none; }
+.side-account-meta { min-width: 0; display: grid; }
+.side-account-meta b { font-size: 14px; }
+.side-account-meta span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 1024px) {
+  :root { --side-w: 240px; }
+  body { padding: 0 40px 48px calc(var(--side-w) + 40px); }
+  .app { max-width: 1140px; }
+  /* the bottom tabs become a left sidebar */
+  nav.tabs { top: 0; bottom: 0; left: 0; right: auto; width: var(--side-w); border-top: 0; border-right: 1px solid var(--line);
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 14px 20px; overflow-y: auto; }
+  nav.tabs .inner { max-width: none; height: 100%; display: flex; flex-direction: column; gap: 4px; }
+  nav.tabs a { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; color: var(--muted); }
+  nav.tabs a:hover { background: var(--chip); color: var(--ink); }
+  nav.tabs a[aria-current="page"] { background: var(--chip); font-weight: 700; }
+  nav.tabs a svg { width: 20px; height: 20px; }
+  nav.tabs a.side-brand { display: flex; color: var(--ink); font-weight: 800; font-size: 24px; letter-spacing: -.02em; gap: 10px; padding: 4px 14px 22px; }
+  nav.tabs a.side-brand:hover { background: transparent; }
+  .side-brand .dot { width: 15px; height: 15px; border-radius: 50% 50% 50% 0; background: var(--mark); transform: rotate(-45deg); box-shadow: inset 0 0 0 2px var(--ink); }
+  nav.tabs .side-only { display: flex; }
+  .side-foot { margin-top: auto; padding-top: 16px; flex-direction: column; }
+  .side-foot:empty { display: none; }
+  /* header: the sidebar has the logo and Settings */
+  header.top { padding-block: 22px 12px; justify-content: flex-end; }
+  header.top .brand { margin-right: auto; visibility: hidden; }
+  header.top a.round-btn { display: none; }
+  h1.view-title { font-size: 34px; margin-top: 4px; }
+  .toast { bottom: 28px; left: calc(50% + var(--side-w) / 2); }
+  /* pop-ups become centred dialogs */
+  .scrim { align-items: center; padding: 24px; }
+  .sheet { border-radius: 20px; max-width: 520px; padding: 24px; }
+  /* home and feed */
+  .home-choices { grid-template-columns: minmax(0, 1fr); }
+  .choice-tile { min-height: 180px; padding: 22px 20px; }
+  .choice-tile b { font-size: 22px; }
+  .choice-meta { font-size: 14px; }
+  .search { max-width: 560px; }
+  .chips { flex-wrap: wrap; overflow: visible; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-items: start; gap: 18px; }
+  .notice { max-width: 860px; }
+  /* books, stashes, progress */
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+  .shelf, .suggest-list { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .collections { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .stats { grid-template-columns: repeat(3, minmax(0, 220px)); }
+  .topic-bars { max-width: 720px; }
+  /* reading pages stay at a comfortable line length */
+  #view[data-view="book"], #view[data-view="create"] { max-width: 820px; }
+  .prose { max-width: 70ch; }
+  /* settings in two columns */
+  #view[data-view="settings"] { columns: 2 330px; column-gap: 18px; }
+  #view[data-view="settings"] > * { break-inside: avoid; }
+  #view[data-view="settings"] > h1, #view[data-view="settings"] > p { column-span: all; }
+  .topic-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  /* full-screen readers get a wider card */
+  .focus-top, .focus-actions, .reel-top { max-width: 720px; }
+  .focus-card { max-width: 720px; padding: 34px 34px; }
+  .focus-card p { font-size: 20px; }
+  .deeper > * { max-width: 760px; }
+  .onboard-inner { max-width: 560px; }
+}
+
+@media (min-width: 1320px) {
+  .app { max-width: 1440px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 36px; align-items: start; }
+  header.top { grid-column: 1 / -1; }
+  #view { grid-column: 1; min-width: 0; }
+  .rail { display: grid; gap: 16px; grid-column: 2; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; }
+  /* the side panel shows the daily goal, so the home one can go */
+  .home-goal { display: none; }
+}
