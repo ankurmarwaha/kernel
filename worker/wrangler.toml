@@ -1,4 +1,4 @@
-﻿name = "kernel-beta"
+name = "kernel-beta"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
@@ -15,7 +15,7 @@ DAILY_UNITS = "10"
 # Units for everyone together per day.
 GLOBAL_DAILY_UNITS = "100"
 # Sites allowed to call this server.
-ALLOWED_ORIGINS = "https://ankurmarwaha.github.io,http://localhost:8765"
+ALLOWED_ORIGINS = "https://kernelreads.com,https://www.kernelreads.com,https://ankurmarwaha.github.io,http://localhost:8765"
 
 # Secrets are set with wrangler, never written in this file:
 #   npx wrangler secret put ANTHROPIC_API_KEY

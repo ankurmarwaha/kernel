@@ -10,9 +10,11 @@
   const MODEL = "claude-opus-5-5";
   // Set after deploying /worker (see worker/README.md), e.g. "https://kernel-beta.yourname.workers.dev"
   const BETA_SERVER = "https://kernel-beta.kernel-beta.workers.dev";
-  const APP_URL = "https://ankurmarwaha.github.io/kernel/";
+  const APP_URL = "https://kernelreads.com/";
+  // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
+  const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "12 · 6 Dec 2026";
+  const APP_VERSION = "13 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -860,6 +862,7 @@ ${text}
     const searchIn = h("input", { id: "search", type: "search", placeholder: "Search ideas", value: query, autocomplete: "off", "aria-label": "Search ideas",
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
     return [
+      movedBanner(),
       installBanner(),
       h("h1", { class: "view-title" }, greeting()),
       homeChoices(done),
@@ -1732,6 +1735,82 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     setTimeout(() => toast("Beta invite added. Book summaries are switched on."), 300);
   }
 
+  // ---------- moving to kernelreads.com ----------
+  // Old address: upload this device's data (never the API key) to the beta server and get an 8-letter code.
+  // New address: open kernelreads.com/#move-CODE, or type the code in Settings, to bring the data across.
+  const MOVE_URL = BETA_SERVER.replace(/\/$/, "") + "/v1/move";
+  async function moveOut() {
+    const { apiKey, ...rest } = S;
+    let data = JSON.stringify(rest);
+    if (data.length > 2.8e6) { const { deepCache, brief, drops, ...slim } = rest; data = JSON.stringify(slim); }
+    toast("Preparing your move code…");
+    try {
+      const r = await fetch(MOVE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.code) throw new Error(j?.error?.message || "Couldn't make a move code.");
+      showMoveCode(j.code);
+    } catch (e) { toast(e.message && e.message.length < 120 ? e.message : "Couldn't reach the server. Check your connection and try again."); }
+  }
+  function showMoveCode(code) {
+    const close = () => scrim.remove();
+    const link = `${APP_URL}#move-${code}`;
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Move to kernelreads.com" },
+        h("h4", null, "Your move code"),
+        h("p", { style: "margin:0;font-family:var(--f-mono);font-size:28px;letter-spacing:.12em;text-align:center" }, code),
+        h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Tap the button to open Kernel at its new address with your stashes, streak, books and invite code. The code works for 7 days."),
+        h("a", { class: "btn block", href: link, target: "_blank", rel: "noopener" }, "Open kernelreads.com"),
+        isIOS() ? h("p", { class: "hint", style: "margin:0;font-size:14px" }, "On iPhone: when it opens in Safari, tap Share, then Add to Home Screen. If the new icon starts empty, open Settings → Moving from the old address and type the code. Then you can delete the old Kernel icon.") : null,
+        h("button", { class: "btn ghost block", onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code copied"); } catch (e) { toast(code); } } }, "Copy code"),
+        h("button", { class: "btn ghost block", onclick: close }, "Close")));
+    document.body.append(scrim);
+  }
+  async function moveIn(raw) {
+    const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 8) { toast("Move codes have 8 letters and numbers."); return false; }
+    try {
+      const r = await fetch(`${MOVE_URL}/${code}`);
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || typeof j.data !== "string") throw new Error(j?.error?.message || "That move code didn't work.");
+      const data = JSON.parse(j.data);
+      if (!data || typeof data !== "object" || !data.stash || !data.read) throw new Error("That move code didn't hold Kernel data.");
+      const hasOwn = S.onboarded && Object.keys(S.read).length > 0;
+      if (hasOwn && !confirm("Replace the Kernel data on this device with the data you're moving?")) return false;
+      const keepKey = S.apiKey;
+      S = Object.assign(defaults(), data, { apiKey: keepKey || "" });
+      migrate(); refreshTopics(); save(); applyTheme();
+      document.querySelectorAll(".scrim").forEach(n => n.remove());
+      toast("Welcome to kernelreads.com. Your data has moved."); render();
+      return true;
+    } catch (e) { toast(e.message && e.message.length < 120 ? e.message : "Couldn't reach the server. Try again."); return false; }
+  }
+  function takeMoveFromHash() {
+    const m = location.hash.match(/^#move-([A-Za-z0-9]{8})$/);
+    if (!m || OLD_HOST || IN_CLAUDE) return null;
+    history.replaceState(null, "", location.pathname + location.search + "#feed");
+    return m[1];
+  }
+  function movedBanner() {
+    if (!OLD_HOST || IN_CLAUDE) return null;
+    return h("div", { class: "notice", style: "display:grid;gap:10px;margin-bottom:14px" },
+      h("b", null, "Kernel has a new home: kernelreads.com"),
+      h("span", null, "This address will stop working soon. Move your stashes, streak and books across in one tap."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: moveOut }, "Move my data")));
+  }
+  function moveSettings() {
+    if (IN_CLAUDE) return null;
+    if (OLD_HOST) return h("section", { class: "group" },
+      h("h3", null, "Kernel has moved"),
+      h("span", { class: "hint" }, "Kernel now lives at kernelreads.com. Get a code that carries your data there."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: moveOut }, "Move my data")));
+    return h("section", { class: "group" },
+      h("h3", null, "Moving from the old address?"),
+      h("span", { class: "hint" }, "If you used Kernel at ankurmarwaha.github.io, tap Move my data there to get a code, then type it here."),
+      h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); moveIn(e.target.elements.movecode.value); } },
+        h("div", { class: "field", style: "flex:1;margin:0;min-width:0" }, h("input", { id: "movecode", name: "movecode", placeholder: "8-letter move code", autocomplete: "off", spellcheck: "false", "aria-label": "Move code" })),
+        h("button", { class: "btn", type: "submit" }, "Bring my data")));
+  }
+
   // ---------- install (PWA) ----------
   let deferredInstall = null;
   const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -1888,6 +1967,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       IN_CLAUDE ? null : h("section", { class: "group" },
         h("h3", null, "Install"),
         isStandalone() ? h("span", { class: "hint" }, "Kernel is installed on this device.") : installHelp()),
+      moveSettings(),
       h("section", { class: "group" },
         h("h3", null, "Your data"),
         h("span", { class: "hint" }, "Everything is kept on this device. Make a backup before you switch phones or clear your browser."),
@@ -1909,6 +1989,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
             resetArmed = true; e.currentTarget.textContent = "Tap again to clear streaks, reads and stashes";
           } }, "Reset progress"))),
       h("p", { class: "hint", style: "text-align:center;margin-top:20px" }, "Kernel · sample ideas are original summaries of well-known concepts."),
+      IN_CLAUDE ? null : h("p", { class: "hint", style: "text-align:center;margin:0 0 4px" }, h("a", { href: "privacy.html" }, "Privacy policy")),
       h("p", { class: "hint version-line", style: "text-align:center;margin:0" }, `Version ${APP_VERSION}`)
     ];
   }
@@ -2012,7 +2093,9 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   takeInviteFromHash();
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
-  if (!S.onboarded) showOnboarding(); else showWelcome();
+  const moveCode = takeMoveFromHash();
+  const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
+  if (moveCode) moveIn(moveCode).then(firstSheet); else firstSheet();
   trackOpen(); trackBookView(current()); loadBrief(); loadDrops();
   setTimeout(() => flushStats(), 3000);
 

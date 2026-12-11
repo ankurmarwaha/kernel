@@ -52,7 +52,7 @@ Run these commands in PowerShell from this `worker` folder.
 Send them a link with their code at the end:
 
 ```
-https://ankurmarwaha.github.io/kernel/#invite-sam-4k2p
+https://kernelreads.com/#invite-sam-4k2p
 ```
 
 Opening the link saves the code in their app. They can also type it in **Settings → Beta invite**.

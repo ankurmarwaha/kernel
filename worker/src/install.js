@@ -7,7 +7,7 @@
 
 import iconPng from "../../icons/apple-touch-icon.png";
 
-const APP_URL = "https://ankurmarwaha.github.io/kernel/";
+const APP_URL = "https://kernelreads.com/";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

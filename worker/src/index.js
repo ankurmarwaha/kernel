@@ -4,6 +4,7 @@
 // Routes
 //   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
 //   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   POST /v1/move          { data }  -> { code }; GET /v1/move/<code> -> { data }  (move to kernelreads.com)
 //   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }
 //   GET  /admin/stats      header Authorization: Bearer <ADMIN_TOKEN>  -> anonymous daily usage counts
 //   GET  /admin/feedback   header Authorization: Bearer <ADMIN_TOKEN>  -> list of feedback
@@ -22,6 +23,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { generateBrief, serveBrief } from "./brief.js";
 import { installPage, profileResponse } from "./install.js";
 import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
+import { handleMoveCreate, handleMoveFetch } from "./move.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -202,6 +204,11 @@ export default {
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    // Move your data from the old address to kernelreads.com (see move.js).
+    if (req.method === "POST" && url.pathname === "/v1/move") return handleMoveCreate(req, env, { fail, json });
+    const mv = url.pathname.match(/^\/v1\/move\/([A-Za-z0-9-]{1,20})$/);
+    if (req.method === "GET" && mv) return handleMoveFetch(req, env, mv[1], { fail, json });
 
     // iPhone installer (per invite code): a page with steps, and the profile it downloads.
     const inst = url.pathname.match(/^\/install\/([A-Za-z0-9-]{4,40})(\.mobileconfig)?$/);

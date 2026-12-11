@@ -1,0 +1,12 @@
+# kernelreads.com: serves the Kernel web app (the same files GitHub Pages serves) from Cloudflare.
+# Deploy from this folder with:  node build.mjs && npx.cmd --prefix ../worker wrangler deploy
+# build.mjs copies an explicit list of public files into dist, so nothing private is uploaded.
+name = "kernel-site"
+compatibility_date = "2026-11-01"
+routes = [
+  { pattern = "kernelreads.com", custom_domain = true },
+  { pattern = "www.kernelreads.com", custom_domain = true }
+]
+
+[assets]
+directory = "dist"
