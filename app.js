@@ -9,12 +9,14 @@
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm";
   const MODEL = "claude-opus-5-5";
   // Set after deploying /worker (see worker/README.md), e.g. "https://kernel-beta.yourname.workers.dev"
-  const BETA_SERVER = "https://kernel-beta.kernel-beta.workers.dev";
+  // On localhost, localStorage "kernel-dev-server" (e.g. "http://localhost:8787") points the app at a local `wrangler dev` server.
+  const DEV_SERVER = (() => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? localStorage.getItem("kernel-dev-server") : null; } catch (e) { return null; } })();
+  const BETA_SERVER = DEV_SERVER || "https://kernel-beta.kernel-beta.workers.dev";
   const APP_URL = "https://kernelreads.com/";
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "13 · 11 Dec 2026";
+  const APP_VERSION = "14 · 11 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -111,7 +113,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const raw = localStorage.getItem(KEY) || localStorage.getItem("kernel-proto-v1");
     if (raw) S = Object.assign(defaults(), JSON.parse(raw));
   } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  let afterSave = () => {}; // set by the accounts code: marks changes for sync
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} afterSave(); };
   function migrate() {
     S.interests = [...new Set(S.interests.map(renameTopic))];
     S.mine.forEach(i => { i.topic = renameTopic(i.topic); });
@@ -1812,6 +1815,177 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("button", { class: "btn", type: "submit" }, "Bring my data")));
   }
 
+  // ---------- accounts: email + one-time code, and sync ----------
+  // Optional. Signed in, a device saves its reading to the account (never the API key) and picks up
+  // changes from other devices. The session token is kept apart from S, so backups and moves never carry it.
+  const ACC_KEY = "kernel-account-v1";
+  const ACC_API = BETA_SERVER.replace(/\/$/, "");
+  let ACC = null;
+  try { ACC = JSON.parse(localStorage.getItem(ACC_KEY) || "null"); } catch (e) {}
+  const saveAcc = () => { try { ACC ? localStorage.setItem(ACC_KEY, JSON.stringify(ACC)) : localStorage.removeItem(ACC_KEY); } catch (e) {} };
+  let accountsOpen = false;
+  const accountsPreview = () => { try { return localStorage.getItem("kernel-accounts-preview") === "1"; } catch (e) { return false; } };
+  const accountsOn = () => !IN_CLAUDE && (accountsOpen || accountsPreview() || !!ACC);
+  // Kept on this device only: secrets, caches and beta counters.
+  const LOCAL_ONLY = ["apiKey", "statsPending", "statsLastSent", "statsNoticeSeen", "deepCache", "brief", "drops", "lastOpenAt", "installDismissed"];
+  const syncable = () => { const o = { ...S }; LOCAL_ONLY.forEach(k => delete o[k]); return o; };
+  const withLocal = (remote) => { const keep = {}; LOCAL_ONLY.forEach(k => { if (k in S) keep[k] = S[k]; }); return Object.assign(defaults(), remote, keep); };
+  const unionArr = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
+  const unionById = (a = [], b = []) => { const seen = new Set(), out = []; for (const x of [...(a || []), ...(b || [])]) { const k = x?.id ?? JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } } return out; };
+  // Joins this device's data (a) with the account's (b): nothing read, stashed or added is lost.
+  function mergeStates(a, b) {
+    if (!a.onboarded) return b;
+    const out = Object.assign({}, b, a);
+    out.onboarded = true;
+    out.read = { ...(b.read || {}), ...(a.read || {}) };
+    out.days = { ...(b.days || {}) };
+    for (const [d, n] of Object.entries(a.days || {})) out.days[d] = Math.max(n || 0, out.days[d] || 0);
+    out.stash = { ...(b.stash || {}) };
+    for (const [k, arr] of Object.entries(a.stash || {})) out.stash[k] = unionArr(arr, out.stash[k]);
+    out.mine = unionById(a.mine, b.mine);
+    out.books = unionById(a.books, b.books);
+    for (const k of ["categories", "interests", "subMuted", "newsMuted"]) out[k] = unionArr(a[k], b[k]);
+    for (const k of ["booksDone", "bookChecks", "libState", "newsKept", "affinity"]) out[k] = { ...(b[k] || {}), ...(a[k] || {}) };
+    if ((b.lastDay || "") > (a.lastDay || "")) { out.lastDay = b.lastDay; out.streak = b.streak; }
+    else if (b.lastDay === a.lastDay) out.streak = Math.max(a.streak || 0, b.streak || 0);
+    if (!out.inviteCode) out.inviteCode = b.inviteCode || "";
+    return out;
+  }
+  async function api(path, opts = {}) {
+    const r = await fetch(ACC_API + path, { ...opts, headers: { "Content-Type": "application/json", ...(ACC?.token ? { Authorization: "Bearer " + ACC.token } : {}) } });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && ACC && path !== "/v1/auth/verify") { ACC = null; saveAcc(); toast("You've been signed out. Sign in again to keep syncing."); render(); }
+    if (!r.ok && r.status !== 409) throw { status: r.status, code: j?.error?.code, message: j?.error?.message || "Something went wrong. Try again." };
+    return { status: r.status, body: j };
+  }
+  let syncTimer = null, syncing = false, applyingRemote = false;
+  afterSave = () => {
+    if (!ACC || applyingRemote) return;
+    ACC.dirty = true; saveAcc();
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), 4000);
+  };
+  function applyRemote(remoteData, merge) {
+    const r = JSON.parse(remoteData);
+    applyingRemote = true;
+    try { S = withLocal(merge ? mergeStates(syncable(), r) : r); migrate(); refreshTopics(); save(); applyTheme(); }
+    finally { applyingRemote = false; }
+  }
+  // Pull, join or replace, then push. Another device saving first gives a 409 with its copy; join and retry.
+  async function syncNow(opts = {}) {
+    if (!ACC || syncing) return false;
+    syncing = true; clearTimeout(syncTimer);
+    let changed = false;
+    try {
+      let remote = (await api("/v1/sync")).body;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (remote.data && remote.updatedAt !== ACC.base) { applyRemote(remote.data, ACC.dirty); ACC.base = remote.updatedAt; changed = true; }
+        if (!ACC.dirty && remote.data) break;
+        const put = await api("/v1/sync", { method: "PUT", body: JSON.stringify({ data: JSON.stringify(syncable()), base: ACC.base || 0 }) });
+        if (put.status === 409) { remote = put.body; continue; }
+        ACC.base = put.body.updatedAt; ACC.dirty = false; break;
+      }
+      ACC.lastSync = Date.now(); saveAcc();
+      if (opts.loud) toast("Synced");
+      return true;
+    } catch (e) { if (opts.loud) toast(e?.message || "Couldn't sync. Check your connection."); return false; }
+    finally { syncing = false; if (changed && !document.querySelector(".scrim")) render(); }
+  }
+  async function loadAccountsStatus() {
+    if (IN_CLAUDE) return;
+    try { const r = await fetch(ACC_API + "/v1/auth/status"); const j = await r.json(); if (!!j.open !== accountsOpen) { accountsOpen = !!j.open; if (current() === "settings") render(); } } catch (e) {}
+  }
+  function openSignIn() {
+    let step = "email", email = "", name = "", weekly = false, busy = false, resendAt = 0, err = "";
+    const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Sign in to Kernel" });
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } }, box);
+    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const errLine = () => err ? h("p", { class: "hint", role: "alert", style: "margin:0;color:var(--warn);font-size:14px" }, err) : null;
+    async function send() {
+      if (busy) return;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err = "That doesn't look like an email address."; return draw(); }
+      busy = true; err = ""; draw();
+      try {
+        await api("/v1/auth/start", { method: "POST", body: JSON.stringify({ email, name, weekly }) });
+        step = "code"; resendAt = Date.now() + 30000;
+      } catch (e) { err = e.code === "accounts_closed" ? "Accounts are coming soon. Your reading stays safe on this device until then." : e.message; }
+      busy = false; draw();
+      if (step === "code") setTimeout(() => document.getElementById("accCode")?.focus(), 50);
+    }
+    async function verify(code) {
+      if (busy) return;
+      code = String(code || "").replace(/\D/g, "");
+      if (code.length !== 6) { err = "Enter the 6 digits from the email."; return draw(); }
+      busy = true; err = ""; draw();
+      try {
+        const r = await api("/v1/auth/verify", { method: "POST", body: JSON.stringify({ email, code, name, weekly }) });
+        ACC = { token: r.body.token, email: r.body.user.email, name: r.body.user.name, weekly: r.body.user.weekly, dirty: true };
+        saveAcc(); close();
+        toast(r.body.isNew ? "Account created. Your reading is now backed up." : "Signed in. Syncing your reading…");
+        await syncNow(); render();
+      } catch (e) { busy = false; err = e.message; draw(); }
+    }
+    function draw() {
+      if (step === "email") {
+        const emailIn = h("input", { id: "accEmail", type: "email", autocomplete: "email", inputmode: "email", placeholder: "you@example.com", value: email, oninput: (e) => { email = e.target.value.trim().toLowerCase(); } });
+        const nameIn = h("input", { id: "accName", type: "text", autocomplete: "given-name", placeholder: "What should we call you?", value: name, oninput: (e) => { name = e.target.value; } });
+        box.replaceChildren(
+          h("h4", null, "Sign in or create an account"),
+          h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Just your email. We'll send you a 6-digit code. No password and no phone number. Your reading is backed up and kept in sync on all your devices."),
+          h("form", { style: "display:grid;gap:12px", onsubmit: (e) => { e.preventDefault(); send(); } },
+            h("label", { class: "field", for: "accEmail", style: "margin:0" }, "Email", emailIn),
+            h("label", { class: "field", for: "accName", style: "margin:0" }, "First name (optional)", nameIn),
+            h("label", { class: "check-row", for: "accWeekly", style: "border:0;padding:4px 0" }, h("input", { type: "checkbox", id: "accWeekly", checked: weekly, onchange: (e) => { weekly = e.target.checked; } }), h("span", { class: "hint", style: "font-size:14px" }, "Email me the weekly idea drop (optional)")),
+            errLine(),
+            h("button", { class: "btn block", type: "submit", disabled: busy }, busy ? "Sending…" : "Send me a code")),
+          h("button", { class: "btn ghost block", onclick: close }, "Not now"));
+      } else {
+        const codeIn = h("input", { id: "accCode", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6", placeholder: "6-digit code", style: "font-family:var(--f-mono);font-size:24px;letter-spacing:.3em;text-align:center",
+          oninput: (e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); e.target.value = v; if (v.length === 6) verify(v); } });
+        box.replaceChildren(
+          h("h4", null, "Check your email"),
+          h("p", { class: "hint", style: "margin:0;font-size:14px" }, `We sent a 6-digit code to ${email}. It works for 10 minutes. Can't find it? Check your spam folder.`),
+          h("form", { style: "display:grid;gap:12px", onsubmit: (e) => { e.preventDefault(); verify(codeIn.value); } },
+            h("label", { class: "field", for: "accCode", style: "margin:0" }, "Your code", codeIn),
+            errLine(),
+            h("button", { class: "btn block", type: "submit", disabled: busy }, busy ? "Checking…" : "Verify and continue")),
+          h("div", { class: "row", style: "justify-content:space-between" },
+            h("button", { class: "btn ghost", onclick: () => { step = "email"; err = ""; draw(); } }, "Use a different email"),
+            h("button", { class: "btn ghost", onclick: () => { if (Date.now() < resendAt) { err = `You can ask for a new code in ${Math.ceil((resendAt - Date.now()) / 1000)} seconds.`; return draw(); } send(); } }, "Send a new code")));
+      }
+    }
+    draw();
+    document.body.append(scrim);
+    document.addEventListener("keydown", esc);
+    setTimeout(() => document.getElementById("accEmail")?.focus(), 50);
+  }
+  function accountSettings() {
+    if (!accountsOn()) return null;
+    if (!ACC) return h("section", { class: "group" },
+      h("h3", null, "Account"),
+      h("span", { class: "hint" }, "Create a free account to back up your reading and keep it in sync on your phone, tablet and computer. Just your email and a one-time code: no password, no phone number."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: openSignIn }, "Sign in or create account")));
+    let delArmed = false;
+    const when = ACC.lastSync ? new Date(ACC.lastSync).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "not yet";
+    return h("section", { class: "group" },
+      h("h3", null, "Account"),
+      h("div", { class: "key-state", style: "color:var(--good)" }, `Signed in as ${ACC.email}`),
+      h("span", { class: "hint" }, `Your reading syncs across your devices. Last synced: ${when}${ACC.dirty ? " · changes waiting" : ""}.`),
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost", onclick: async () => { await syncNow({ loud: true }); render(); } }, "Sync now"),
+        h("button", { class: "btn ghost", onclick: async () => {
+          await syncNow();
+          try { await api("/v1/auth/logout", { method: "POST" }); } catch (e) {}
+          ACC = null; saveAcc(); toast("Signed out. Your reading stays on this device."); render();
+        } }, "Sign out"),
+        h("button", { class: "btn danger", onclick: async (e) => {
+          if (!delArmed) { delArmed = true; e.currentTarget.textContent = "Tap again to delete your account"; return; }
+          try { await api("/v1/me", { method: "DELETE" }); ACC = null; saveAcc(); toast("Account deleted. Your reading stays on this device."); render(); }
+          catch (err) { toast(err.message); }
+        } }, "Delete account")),
+      h("span", { class: "hint" }, "Deleting your account removes your email and synced reading from our server. What's on this device stays."));
+  }
+
   // ---------- install (PWA) ----------
   let deferredInstall = null;
   const isStandalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -1883,6 +2057,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     } });
     return [
       h("h1", { class: "view-title" }, "Settings"),
+      accountSettings(),
       h("section", { class: "group" },
         h("h3", null, "Daily goal"),
         seg([[3, "3 ideas"], [5, "5 ideas"], [10, "10 ideas"]], S.goal, v => S.goal = v)),
@@ -2068,7 +2243,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); } else flushStats(true); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); syncNow(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
@@ -2097,7 +2272,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const moveCode = takeMoveFromHash();
   const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
   if (moveCode) moveIn(moveCode).then(firstSheet); else firstSheet();
-  trackOpen(); trackBookView(current()); loadBrief(); loadDrops();
+  trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow();
   setTimeout(() => flushStats(), 3000);
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {

@@ -9,7 +9,21 @@ compatibility_flags = ["nodejs_compat"]
 binding = "USAGE"
 id = "a768ad37195d4ec7b0163bb13a5d16b3"
 
+# Accounts (email + one-time code) and synced reading data.
+[[kv_namespaces]]
+binding = "ACCOUNTS"
+id = "b247b8ab8a824e939b353c16427d99b9"
+
+# Sends sign-in codes through Cloudflare Email Service (needs the Workers Paid plan and
+# kernelreads.com onboarded under Compute > Email Service > Email Sending).
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["hello@kernelreads.com"]
+
 [vars]
+# "1" switches sign-in on. Keep "0" until the sending domain is onboarded.
+ACCOUNTS_OPEN = "0"
+MAIL_FROM = "hello@kernelreads.com"
 # Units per invite per day. Costs: suggestion 1, extract 1, chapter list 1, quick chapter 1, book 2, deep dive 3.
 DAILY_UNITS = "10"
 # Units for everyone together per day.

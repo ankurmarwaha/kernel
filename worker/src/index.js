@@ -4,6 +4,7 @@
 // Routes
 //   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
 //   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   /v1/auth/*, /v1/me, /v1/sync                                            (accounts: see accounts.js)
 //   POST /v1/move          { data }  -> { code }; GET /v1/move/<code> -> { data }  (move to kernelreads.com)
 //   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }
 //   GET  /admin/stats      header Authorization: Bearer <ADMIN_TOKEN>  -> anonymous daily usage counts
@@ -24,6 +25,7 @@ import { generateBrief, serveBrief } from "./brief.js";
 import { installPage, profileResponse } from "./install.js";
 import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 import { handleMoveCreate, handleMoveFetch } from "./move.js";
+import { handleAccounts } from "./accounts.js";
 
 const MODEL = "claude-opus-5-5";
 
@@ -44,7 +46,7 @@ function corsHeaders(req, env) {
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
   return {
     "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : (allowed[0] || ""),
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-Kernel-Invite, Authorization",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
@@ -204,6 +206,10 @@ export default {
     if (req.method === "POST" && url.pathname === "/v1/claude") return handleClaude(req, env);
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
+
+    // Accounts: email + one-time code sign-in, and sync (see accounts.js).
+    const acc = await handleAccounts(req, env, url, { fail, json });
+    if (acc) return acc;
 
     // Move your data from the old address to kernelreads.com (see move.js).
     if (req.method === "POST" && url.pathname === "/v1/move") return handleMoveCreate(req, env, { fail, json });
