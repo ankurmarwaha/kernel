@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "22 · 12 Dec 2026";
+  const APP_VERSION = "23 · 24 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -1940,10 +1940,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     setTimeout(() => text.focus(), 50);
   }
 
-  // ---------- anonymous beta usage stats ----------
-  // Counts only (no titles, text or names), tagged with the invite code, sent to the beta server.
-  // Kept on the phone until sent; switched off in Settings or when there's no invite code.
-  const statsActive = () => !IN_CLAUDE && !!BETA_SERVER && !!S.inviteCode && S.statsOn !== false;
+  // ---------- beta usage counts ----------
+  // Counts only (no titles, text or names), linked to the invite code or, without one, the signed-in account.
+  // Kept on the device until sent. Never sent if switched off in Settings, or with neither a code nor an account.
+  const statsActive = () => !IN_CLAUDE && !!BETA_SERVER && (!!S.inviteCode || !!ACC?.token) && S.statsOn !== false;
+  // People counted through their account are told first: nothing is sent until they've seen the notice.
+  const statsMaySend = () => statsActive() && (!!S.inviteCode || !!S.statsNoticeSeen);
   function track(key, n = 1) {
     if (IN_CLAUDE || S.statsOn === false) return;
     const d = today();
@@ -1964,7 +1966,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let flushing = false;
   async function flushStats(onHide) {
-    if (!statsActive() || flushing) return;
+    if (!statsMaySend() || flushing) return;
     const days = Object.entries(S.statsPending || {}).filter(([, c]) => Object.keys(c).length);
     if (!days.length) { S.statsPending = {}; return; }
     if (!onHide && Date.now() - (S.statsLastSent || 0) < 5 * 60 * 1000) return;
@@ -1973,7 +1975,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     try {
       const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/stats", {
         method: "POST", keepalive: true,
-        headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode },
+        headers: aiHeaders(),
         body: JSON.stringify({ days: days.slice(-14).map(([day, counts]) => ({ day, counts })), streak: liveStreak(), goal: S.goal, installed: isStandalone() })
       });
       if (r.ok) {
@@ -1990,13 +1992,13 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   function showStatsNotice() {
     if (S.statsNoticeSeen || !statsActive()) return false;
-    S.statsNoticeSeen = true; save();
-    const close = () => scrim.remove();
+    if (!S.inviteCode) { S.statsPending = {}; save(); } // count from now on, not from before they were told
+    const close = () => { S.statsNoticeSeen = true; save(); scrim.remove(); };
     const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
       h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "About usage stats" },
         h("span", { class: "beta-pill", style: "justify-self:start" }, "Beta"),
         h("h4", null, "Helping improve Kernel"),
-        h("p", { class: "hint", style: "margin:0;font-size:14px" }, "During the beta, Kernel sends simple counts to the person who invited you: how often you open the app, how many ideas and chapters you read, and how many books you open or finish. It never sends titles, your notes or anything you type. You can turn this off any time in Settings."),
+        h("p", { class: "hint", style: "margin:0;font-size:14px" }, "During the beta, Kernel sends its developer simple counts, linked to your invite code or account: how often you open the app, how many ideas and chapters you read, and how many books you open or finish. They never include titles, your notes or anything you type. You can turn this off any time in Settings."),
         h("button", { class: "btn block", onclick: close }, "Sounds good"),
         h("button", { class: "btn ghost block", onclick: () => { S.statsOn = false; S.statsPending = {}; save(); close(); toast("Usage stats are off"); } }, "Turn off")));
     document.body.append(scrim);
@@ -2455,7 +2457,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("input", { type: "checkbox", id: "statsOn", checked: S.statsOn !== false, onchange: (e) => {
             S.statsOn = e.target.checked; if (!S.statsOn) S.statsPending = {}; save(); toast(S.statsOn ? "Usage stats are on" : "Usage stats are off");
           } }),
-          h("span", null, "Share anonymous usage stats", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read. Never titles or anything you type.")))),
+          h("span", null, "Share usage counts", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read, linked to your invite code or account. Never titles or anything you type.")))),
       IN_CLAUDE ? null : h("section", { class: "group" }, h("details", { class: "more", open: !!S.apiKey }, h("summary", null, "Advanced: use your own Anthropic API key"),
         h("div", { style: "display:grid;gap:12px;margin-top:12px" },
         h("span", { class: "hint" }, "You don't need this: signed-in accounts use Kernel's own access to Claude. If you add your own key, Kernel uses it instead, with no limits. The key is stored only on this device and sent only to Anthropic, and Anthropic bills you for what you use."),
@@ -2593,7 +2595,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("li", null, "Tap Read on the feed to swipe through today's ideas."),
           h("li", null, "Tap the Beta button at the top any time to tell us what you think.")),
         h("p", { class: "hint", style: "margin:0" }, "Everything, including paid-to-be features like chapter deep dives, is unlocked during the beta."),
-        statsActive() ? h("p", { class: "hint", style: "margin:0" }, "To help improve Kernel, the app sends simple anonymous counts (like app opens and ideas read, never titles or anything you type). You can turn this off in Settings.") : null,
+        statsActive() ? h("p", { class: "hint", style: "margin:0" }, "To help improve Kernel, the app sends simple counts (like app opens and ideas read, never titles or anything you type), linked to your invite code or account. You can turn this off in Settings.") : null,
         h("a", { class: "btn block", href: "#books", onclick: close }, "Explore the library"),
         h("button", { class: "btn ghost block", onclick: close }, "Maybe later")));
     document.body.append(scrim);

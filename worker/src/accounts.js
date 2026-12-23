@@ -161,8 +161,19 @@ async function verifySignIn(req, env, h) {
   return h.json(req, env, 200, { token, user: publicUser(user), isNew });
 }
 
+// Usage counts linked to this account (see handleStats in index.js).
+async function deleteStats(env, id) {
+  let cursor;
+  do {
+    const page = await env.USAGE.list({ prefix: "s:", cursor });
+    await Promise.all(page.keys.filter(k => k.name.endsWith(`:acct:${id}`)).map(k => env.USAGE.delete(k.name)));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+}
+
 async function deleteAccount(env, user) {
   await Promise.all([
+    deleteStats(env, user.id),
     ...(user.sessions || []).map(s => env.ACCOUNTS.delete(`sess:${s}`)),
     env.ACCOUNTS.delete(`data:${user.id}`),
     env.ACCOUNTS.delete(`inbox:${user.email}`),

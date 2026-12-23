@@ -7,8 +7,8 @@
 //   /v1/share, /v1/idea/<id>, /v1/shared/<code>, /v1/send, /v1/inbox     (sharing: see share.js)
 //   /v1/auth/*, /v1/me, /v1/sync                                            (accounts: see accounts.js)
 //   POST /v1/move          { data }  -> { code }; GET /v1/move/<code> -> { data }  (move to kernelreads.com)
-//   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }
-//   GET  /admin/stats      header Authorization: Bearer <ADMIN_TOKEN>  -> anonymous daily usage counts
+//   POST /stats            { days: [{ day, counts }], streak, goal, installed } -> { ok: true }   (invite code or signed-in account)
+//   GET  /admin/stats      header Authorization: Bearer <ADMIN_TOKEN>  -> daily usage counts
 //   GET  /admin/feedback   header Authorization: Bearer <ADMIN_TOKEN>  -> list of feedback
 //   GET  /admin/usage      header Authorization: Bearer <ADMIN_TOKEN>  -> today's usage per invite
 //
@@ -26,7 +26,7 @@ import { generateBrief, serveBrief } from "./brief.js";
 import { installPage, profileResponse } from "./install.js";
 import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 import { handleMoveCreate, handleMoveFetch } from "./move.js";
-import { handleAccounts } from "./accounts.js";
+import { handleAccounts, sessionFrom } from "./accounts.js";
 import { handleShare } from "./share.js";
 import { resolveCaller, charge, usageFor, sharedKey } from "./access.js";
 
@@ -149,13 +149,18 @@ async function handleFeedback(req, env) {
   return json(req, env, 200, { ok: true });
 }
 
-// Anonymous usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names.
+// Usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names. Stored under the
+// invite code, or "acct:<account id>" for people who signed in without one (never the email address).
 const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "moreLike", "lessLike", "bookOk", "bookUnknown", "bookRefused", "bookLimit", "bookNoInvite", "bookFailed", "deeper", "rabbitHole", "homeNews", "homeIdeas", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
 const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function handleStats(req, env) {
-  const invite = req.headers.get("X-Kernel-Invite") || "";
-  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  let invite = req.headers.get("X-Kernel-Invite") || "";
+  if (!validInvite(env, invite)) {
+    const s = await sessionFrom(req, env);
+    if (!s) return fail(req, env, 401, "signed_out", "Needs an invite code or a signed-in account.");
+    invite = `acct:${s.user.id}`;
+  }
   let body;
   try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
   const days = (Array.isArray(body?.days) ? body.days : []).filter(d => d && isDay(d.day)).slice(0, 14);

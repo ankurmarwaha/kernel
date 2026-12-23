@@ -69,7 +69,9 @@ friend1=Sam
 friend2=Priya
 ```
 
-The app sends anonymous counts only: no titles, notes or anything typed. Friends are told about it, and they can turn it off in Settings.
+People who signed in without an invite code show as `account-xxxxxx` and can be named the same way (`account-1a2b3c=Me`). Someone with both a code and an account is counted once, under their code. People with neither aren't counted.
+
+The app sends counts only: no titles, notes or anything typed. They're linked to the invite code or account. People are told about it, they can turn it off in Settings, and deleting an account deletes its counts.
 
 ## Content the server writes
 - **Daily news brief:** every day at 19:00 UTC (6 am Sydney in daylight saving). `GET /v1/brief`.
