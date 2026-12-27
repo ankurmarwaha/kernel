@@ -46,7 +46,18 @@ const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short"
 
 console.log(`\nKernel beta report (last ${days} days)\n`);
 
-const [statKeys, unitKeys, fbKeys] = await Promise.all(["s:", "u:", "fb:"].map(listKeys));
+const sql = async (q) => { try { return JSON.parse(await wrangler(["d1", "execute", "kernel-data", "--remote", "--json", "--command", q]))[0].results; } catch { problems++; return []; } };
+const [statKeys, unitKeys, fbKeys, hits, nudges] = await Promise.all([...["s:", "u:", "fb:"].map(listKeys),
+  sql(`SELECT day, event, src, n FROM hits WHERE day >= '${since}' ORDER BY day`), sql("SELECT COUNT(*) AS n FROM nudges")]);
+
+// ---- Website visits (totals only; one per browser per day) ----
+const LABELS = { visit: "Home page", swipe: "Swiped", end: "Saw all 6", start: "Tapped Start", open: "Opened app", read: "Read an idea", back: "Came back", nudge: "From a nudge" };
+const table = (key) => { const rows = {}; for (const x of hits) { const r = (rows[x[key]] ||= Object.fromEntries(Object.values(LABELS).map(l => [l, 0]))); r[LABELS[x.event]] += x.n; } return rows; };
+console.log("VISITS PER DAY (browsers, UTC days; includes your own)");
+if (hits.length) { console.table(table("day")); console.log("WHERE THEY CAME FROM (links ending in ?from=reddit and so on)"); console.table(table("src")); }
+else console.log("No visits counted yet.");
+console.log(`Daily nudges switched on: ${nudges[0]?.n ?? "unknown"}\n`);
+
 
 // ---- App activity (counts sent by the app) ----
 const stats = (await getAll(statKeys.filter(k => k.name.split(":")[1] >= since))).filter(Boolean).map(v => JSON.parse(v));

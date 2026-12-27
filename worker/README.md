@@ -97,3 +97,11 @@ Invoke-RestMethod https://kernel-beta.<your-subdomain>.workers.dev/admin/usage -
 - Usage counts use Cloudflare KV, which can lag by a few seconds, so limits are approximate. The Anthropic spend limit is the real safety net.
 - On the free plan, a Worker gets a small amount of CPU time per request. Waiting for Claude doesn't count toward it. If you ever see "exceeded CPU" errors, the $5/month Workers plan removes that limit.
 - Each invite code can still send any prompt of an allowed size, so only give codes to people you trust.
+
+## Daily nudges and visit totals
+
+- Database: D1 `kernel-data` (tables in `schema.sql`). Apply it with `npx.cmd wrangler d1 execute kernel-data --remote --file schema.sql`.
+- `src/nudge.js`: one notification a day at the reader's own time, sent by the half-hourly schedule. The words are chosen on the device (`sw.js`). `set-vapid.mjs` made the signing key once; making a new one turns off everyone's nudge until they next open Kernel.
+- Cloudflare's free plan allows 50 outgoing requests per run, so at most about 120 people can share the same time slot (40 a run, three runs). Raise `PER_RUN` after moving to the paid plan.
+- `src/hits.js`: anonymous daily totals. Share links such as `https://kernelreads.com/welcome?from=reddit` to see where visitors come from (allowed names are listed in the file).
+- Test both with `node nudge.test.mjs`. See the numbers with `node beta-report.mjs`.

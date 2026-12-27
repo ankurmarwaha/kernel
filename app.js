@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "24 · 27 Dec 2026";
+  const APP_VERSION = "25 · 27 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -101,7 +101,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   // ---------- storage (per device, best effort) ----------
   const KEY = "kernel-app-v2";
   const defaults = () => ({
-    onboarded: false, topicsAsked: true, quick: false, interests: [], goal: 5, theme: "system",
+    onboarded: false, topicsAsked: true, quick: false, nudge: null, nudgeDismissed: false, interests: [], goal: 5, theme: "system",
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
@@ -133,8 +133,8 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     try { hasAccount = !!localStorage.getItem("kernel-account-v1"); } catch (e) {}
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
     if (!IN_CLAUDE && !OLD_HOST && !S.onboarded && !hasAccount && !standalone && location.protocol !== "file:"
-        && !/^#(start|signin|open-|move-|invite-)/.test(location.hash)) {
-      location.replace("welcome.html");
+        && !/^#(start|signin|open-|move-|invite-|read-)/.test(location.hash)) {
+      location.replace("welcome.html" + location.search);
       return;
     }
   }
@@ -234,6 +234,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   function markRead(id, opts = {}) {
     if (S.read[id]) { if (!opts.onlyAdd) { delete S.read[id]; save(); } return; }
     S.read[id] = today();
+    hit("read");
     track(id.startsWith("news-") ? "newsRead" : /-ch\d+$/.test(id) ? "chapterReads" : "ideasRead");
     learnById(id, 1);
     const t = today();
@@ -920,7 +921,7 @@ ${text}
       oninput: (e) => { query = e.target.value; renderKeepFocus("search"); } });
     return [
       movedBanner(),
-      accountNudge(),
+      nudgeBar() || accountNudge(),
       installBanner(),
       h("div", { class: "home-head" }, h("h1", { class: "view-title" }, greeting()), h("p", { class: "home-sub" }, homeSub())),
       homeHero(),
@@ -1948,6 +1949,118 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     setTimeout(() => text.focus(), 50);
   }
 
+  // ---------- visit totals ----------
+  // Adds 1 to a daily total on the server ("someone read an idea today"), at most once a day per browser.
+  // No id is sent, so totals can't be linked to anyone. Off when usage counts are off in Settings.
+  function hit(e) {
+    if (IN_CLAUDE || OLD_HOST || S.statsOn === false || navigator.webdriver || navigator.globalPrivacyControl) return;
+    if (location.hostname !== "kernelreads.com" && location.hostname !== "www.kernelreads.com" && !DEV_SERVER) return;
+    try {
+      const seen = JSON.parse(localStorage.getItem("kernel-hits") || "{}"), now = seen.day === today() ? seen : { day: today(), sent: [] };
+      if (now.sent.includes(e)) return;
+      now.sent.push(e); localStorage.setItem("kernel-hits", JSON.stringify(now));
+      navigator.sendBeacon(BETA_SERVER.replace(/\/$/, "") + "/v1/hit", JSON.stringify({ e, from: localStorage.getItem("kernel-from") || "" }));
+    } catch (err) {}
+  }
+  function hitOpen() { hit("open"); if (Object.keys(S.days || {}).some(d => d < today())) hit("back"); }
+
+  // ---------- daily nudge (notifications) ----------
+  // One notification a day at the reader's time. The server knows the device's push address, time and time zone,
+  // and nothing about reading: sw.js writes the words from the note saved below.
+  const NUDGE_API = () => BETA_SERVER.replace(/\/$/, "") + "/v1/nudge";
+  const NUDGE_TIMES = Array.from({ length: 37 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`); // 5:00 to 23:00
+  const clock = (t) => { const [a, b] = t.split(":"); return new Date(2026, 0, 1, a, b).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+  const myZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } };
+  // "ok", "install" (iPhone: only works from the home screen), "blocked" or "no"
+  function nudgeSupport() {
+    if (IN_CLAUDE || OLD_HOST || !BETA_SERVER || location.protocol === "file:") return "no";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIOS() && !isStandalone() ? "install" : "no";
+    return Notification.permission === "denied" ? "blocked" : "ok";
+  }
+  const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("Kernel isn't ready for notifications yet. Reload and try again.")), 8000))]);
+  async function subscribeNudge(time) {
+    const reg = await swReady();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const key = (await (await fetch(NUDGE_API() + "/key")).json()).key;
+      const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    }
+    const tz = myZone();
+    const r = await fetch(NUDGE_API(), { method: "POST", body: JSON.stringify({ sub: sub.toJSON(), time, tz }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j?.error?.message || "Couldn't turn on the nudge. Try again."); }
+    S.nudge = { time, tz }; save(); saveNudgeNote();
+  }
+  let nudgeBusy = false;
+  async function turnOnNudge(time) {
+    if (nudgeBusy) return; nudgeBusy = true;
+    try {
+      if (await Notification.requestPermission() !== "granted") { toast("Notifications are off for Kernel. You can allow them in your device's settings."); return; }
+      const changed = !!S.nudge;
+      await subscribeNudge(time);
+      toast(changed ? `Nudge moved to ${clock(time)}` : `You'll get one nudge a day at ${clock(time)}`);
+    } catch (e) { toast(e?.message || "Couldn't turn on the nudge. Try again."); }
+    finally { nudgeBusy = false; render(); }
+  }
+  async function turnOffNudge() {
+    S.nudge = null; S.nudgeDismissed = true; save(); render();
+    try {
+      const sub = await (await swReady()).pushManager.getSubscription();
+      if (sub) { await sub.unsubscribe(); await fetch(NUDGE_API() + "/off", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }); }
+    } catch (e) { /* once unsubscribed, the server removes it at the next nudge */ }
+    toast("Daily nudge is off");
+  }
+  // What the next nudge should say. Stays on this device.
+  async function saveNudgeNote() {
+    if (!S.nudge || !("caches" in window)) return;
+    try {
+      const ideas = unreadPool(new Set()).slice(0, 14).map(x => ({ id: x.id, title: x.title }));
+      const note = { day: today(), goalMet: readToday() >= S.goal, streak: liveStreak(), lastDay: S.lastDay || "", ideas };
+      await (await caches.open("kernel-nudge")).put("./nudge-note", new Response(JSON.stringify(note), { headers: { "Content-Type": "application/json" } }));
+    } catch (e) {}
+  }
+  // On opening: put the nudge back if the browser dropped it, and follow the reader to a new time zone.
+  async function checkNudge() {
+    if (!S.nudge || nudgeSupport() !== "ok") return;
+    try {
+      await libReady; saveNudgeNote();
+      const sub = await (await swReady()).pushManager.getSubscription();
+      if (sub && S.nudge.tz === myZone()) return;
+      if (Notification.permission === "granted") await subscribeNudge(S.nudge.time);
+      else { S.nudge = null; save(); render(); }
+    } catch (e) { /* try again next time */ }
+  }
+  // Opening a nudge starts the reader on the idea it named.
+  async function openFromNudge(id) {
+    hit("nudge");
+    await libReady;
+    if (document.querySelector(".focus")) return;
+    const first = id && id !== "next" ? ideaById(id) : null;
+    if (first) openReader([first, ...unreadPool(new Set([first.id])).slice(0, 9)], "Ideas for you", { endless: true });
+    else startReading(null, "Ideas for you");
+  }
+  function nudgeBar() {
+    if (S.nudge || S.nudgeDismissed || !S.topicsAsked || readToday() < 3 || nudgeSupport() !== "ok") return null;
+    return h("div", { class: "slim-bar", role: "region", "aria-label": "Daily nudge" },
+      h("span", null, h("b", null, "Want a nudge tomorrow? "), `One notification a day at ${clock("08:00")}, with an idea to read. Change the time in Settings.`),
+      h("button", { class: "btn", onclick: () => turnOnNudge("08:00") }, "Turn on"),
+      h("button", { class: "x-btn", "aria-label": "Dismiss", title: "Not now", onclick: () => { S.nudgeDismissed = true; save(); render(); toast("You can turn it on any time in Settings."); } }, icon("close")));
+  }
+  function nudgeSettings() {
+    const can = nudgeSupport(), time = S.nudge?.time || "08:00";
+    const pick = h("select", { id: "nudgeAt", onchange: (e) => { if (S.nudge) turnOnNudge(e.target.value); } }, NUDGE_TIMES.map(t => h("option", { value: t, selected: t === time }, clock(t))));
+    if (can === "install") return h("span", { class: "hint" }, "On iPhone, notifications work once Kernel is on your home screen. Add it (see Install below), open it from there, then come back to this setting.");
+    if (can === "blocked") return h("span", { class: "hint" }, "Notifications are blocked for Kernel on this device. Allow them in your browser or phone settings, then come back here.");
+    if (can === "no") return h("span", { class: "hint" }, "This browser can't show notifications from Kernel. You can add a calendar reminder instead.");
+    return [
+      h("span", { class: "hint" }, S.nudge ? `On: one notification a day at ${clock(time)}.` : "One notification a day with an idea to read. Pick a time that suits you."),
+      h("div", { class: "row" },
+        h("label", { class: "field", for: "nudgeAt", style: "margin:0;flex:1;min-width:0" }, "Time", pick),
+        S.nudge ? h("button", { class: "btn ghost", style: "align-self:end", onclick: turnOffNudge }, "Turn off")
+          : h("button", { class: "btn", style: "align-self:end", onclick: () => turnOnNudge(pick.value) }, "Turn on"))
+    ];
+  }
+
   // ---------- beta usage counts ----------
   // Counts only (no titles, text or names), linked to the invite code or, without one, the signed-in account.
   // Kept on the device until sent. Never sent if switched off in Settings, or with neither a code nor an account.
@@ -2111,7 +2224,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const accountsPreview = () => { try { return localStorage.getItem("kernel-accounts-preview") === "1"; } catch (e) { return false; } };
   const accountsOn = () => !IN_CLAUDE && (accountsOpen || accountsPreview() || !!ACC);
   // Kept on this device only: secrets, caches and beta counters.
-  const LOCAL_ONLY = ["quick", "apiKey", "statsPending", "statsLastSent", "statsNoticeSeen", "deepCache", "brief", "drops", "lastOpenAt", "installDismissed"];
+  const LOCAL_ONLY = ["quick", "nudge", "nudgeDismissed", "apiKey", "statsPending", "statsLastSent", "statsNoticeSeen", "deepCache", "brief", "drops", "lastOpenAt", "installDismissed"];
   const syncable = () => { const o = { ...S }; LOCAL_ONLY.forEach(k => delete o[k]); return o; };
   const withLocal = (remote) => { const keep = {}; LOCAL_ONLY.forEach(k => { if (k in S) keep[k] = S[k]; }); return Object.assign(defaults(), remote, keep); };
   const unionArr = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
@@ -2446,8 +2559,10 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("span", { class: "hint" }, "Kernel is in beta. Tell us what you like, what's confusing and what you'd pay for."),
         h("div", null, h("button", { class: "btn", onclick: () => openFeedback("settings") }, "Send feedback"))),
       IN_CLAUDE ? null : h("section", { class: "group" },
-        h("h3", null, "Daily reminder"),
-        h("span", { class: "hint" }, "Add a daily reminder to your phone's calendar. Open the file it saves and choose Add to Calendar."),
+        h("h3", null, "Daily nudge"),
+        nudgeSettings(),
+        h("details", { class: "more" }, h("summary", null, "Use a calendar reminder instead"),
+        h("span", { class: "hint", style: "display:block;margin:10px 0" }, "Open the file it saves and choose Add to Calendar."),
         h("div", { class: "row" },
           h("label", { class: "field", for: "remindAt", style: "margin:0;flex:1;min-width:0" }, "Time", h("input", { id: "remindAt", type: "time", value: S.remindAt || "08:00", onchange: (e) => { S.remindAt = e.target.value || "08:00"; save(); } })),
           h("button", { class: "btn ghost", style: "align-self:end", onclick: () => {
@@ -2455,7 +2570,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
             const a = h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "kernel-daily-reminder.ics" });
             document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
             toast("Reminder file saved. Open it to add it to your calendar.");
-          } }, icon("plus"), "Add to calendar"))),
+          } }, icon("plus"), "Add to calendar")))),
       IN_CLAUDE ? null : h("section", { class: "group" },
         h("h3", null, "Beta invite"),
         h("span", { class: "hint" }, BETA_SERVER ? "With an invite code you can summarize any book and extract ideas with Claude, no API key needed." : "Invite codes switch on once the beta server is running."),
@@ -2471,7 +2586,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
           h("input", { type: "checkbox", id: "statsOn", checked: S.statsOn !== false, onchange: (e) => {
             S.statsOn = e.target.checked; if (!S.statsOn) S.statsPending = {}; save(); toast(S.statsOn ? "Usage stats are on" : "Usage stats are off");
           } }),
-          h("span", null, "Share usage counts", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read, linked to your invite code or account. Never titles or anything you type.")))),
+          h("span", null, "Share usage counts", h("br"), h("span", { class: "hint" }, "Counts only, like app opens and ideas read, linked to your invite code or account. Kernel also adds to daily visit totals that aren't linked to anyone. Never titles or anything you type.")))),
       IN_CLAUDE ? null : h("section", { class: "group" }, h("details", { class: "more", open: !!S.apiKey }, h("summary", null, "Advanced: use your own Anthropic API key"),
         h("div", { style: "display:grid;gap:12px;margin-top:12px" },
         h("span", { class: "hint" }, "You don't need this: signed-in accounts use Kernel's own access to Claude. If you add your own key, Kernel uses it instead, with no limits. The key is stored only on this device and sent only to Anthropic, and Anthropic bills you for what you use."),
@@ -2525,6 +2640,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   const startWithoutSetup = () => { S.onboarded = true; S.welcomeSeen = true; S.topicsAsked = false; S.quick = true; save(); render(); };
   async function quickStart() {
+    hit("start");
     startWithoutSetup();
     await libReady;
     takeHomeReads().forEach(id => { if (ideaById(id)) markRead(id, { onlyAdd: true }); });
@@ -2589,7 +2705,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   }
   let lastView = current();
   window.addEventListener("hashchange", () => { const v = current(); if (v === "settings" && !accountsOpen) loadAccountsStatus(); if (v !== lastView) { lastView = v; openColl = null; renaming = false; window.scrollTo(0, 0); trackBookView(v); } render(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox(); } else { flushStats(true); if (ACC?.dirty) syncNow(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { trackOpen(); hitOpen(); render(); flushStats(); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox(); } else { flushStats(true); saveNudgeNote(); if (ACC?.dirty) syncNow(); } });
 
   applyTheme();
   render();
@@ -2618,13 +2734,18 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const moveCode = takeMoveFromHash();
   const openCode = takeOpenFromHash();
   const firstSheet = () => { if (!S.onboarded) quickStart(); else showWelcome(); };
+  const readId = !IN_CLAUDE && (location.hash.match(/^#read-([A-Za-z0-9._-]{1,80})$/) || [])[1];
+  if (readId) history.replaceState(null, "", location.pathname + location.search + "#feed");
   const entry = location.hash === "#start" || location.hash === "#signin" ? location.hash.slice(1) : null;
   if (entry) history.replaceState(null, "", location.pathname + location.search + "#feed");
   if (entry === "signin" && !IN_CLAUDE) openSignIn(firstSheet);
   else if (moveCode) moveIn(moveCode).then(firstSheet);
   else if (openCode) openShared(openCode, () => { if (!S.onboarded) startWithoutSetup(); else showWelcome(); }); // closing a shared idea lands on the home screen
+  else if (readId && S.onboarded) openFromNudge(readId);
   else firstSheet();
   updateInboxBadges();
+  hitOpen(); checkNudge();
+  navigator.serviceWorker?.addEventListener("message", (e) => { if (typeof e.data?.kernelRead === "string") openFromNudge(e.data.kernelRead); });
   trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox();
   setTimeout(() => flushStats(), 3000);
 

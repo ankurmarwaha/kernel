@@ -14,7 +14,15 @@ id = "a768ad37195d4ec7b0163bb13a5d16b3"
 binding = "ACCOUNTS"
 id = "b247b8ab8a824e939b353c16427d99b9"
 
+# Daily nudges and visit totals (see schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "kernel-data"
+database_id = "dbdcd998-7482-4fd8-8b3c-59f30924ec0e"
+
 [vars]
+# Public half of the key that signs daily nudges. The private half is the secret VAPID_PRIVATE.
+VAPID_PUBLIC = "BKTuro93tp6KFVz0wMJzDAVqupaRMLs53y16xE7adcpcYYbUwAAOyyfihLR3xF7I8c2DLjDsH73iJtKl5eXMK4o"
 # "1" switches sign-in on. Sign-in codes are emailed through Resend (free plan), which needs the
 # secret RESEND_API_KEY (npx.cmd wrangler secret put RESEND_API_KEY) and kernelreads.com verified in Resend.
 ACCOUNTS_OPEN = "1"
@@ -40,8 +48,9 @@ ALLOWED_ORIGINS = "https://kernelreads.com,https://www.kernelreads.com,https://a
 
 # Daily news brief at 19:00 UTC (6 am Sydney in daylight saving, 5 am otherwise).
 # Weekly idea drop on Sundays at 20:00 UTC (Monday 7 am Sydney in daylight saving).
+# Daily nudges every half hour, for whoever's chosen time has come.
 [triggers]
-crons = ["0 19 * * *", "0 20 * * SUN"]
+crons = ["0 19 * * *", "0 20 * * SUN", "*/30 * * * *"]
 
 
 # Lets the iPhone installer embed the app icon.

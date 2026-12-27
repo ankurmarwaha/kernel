@@ -28,6 +28,8 @@ import { handleDeeper, serveDrops, generateDrops } from "./ideas.js";
 import { handleMoveCreate, handleMoveFetch } from "./move.js";
 import { handleAccounts, sessionFrom } from "./accounts.js";
 import { handleShare } from "./share.js";
+import { handleNudge, runNudges } from "./nudge.js";
+import { handleHit } from "./hits.js";
 import { resolveCaller, charge, usageFor, sharedKey } from "./access.js";
 
 const MODEL = "claude-opus-5-5";
@@ -212,6 +214,10 @@ export default {
     if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
 
+    // Visit totals and daily nudges (see hits.js and nudge.js).
+    if (req.method === "POST" && url.pathname === "/v1/hit") return handleHit(req, env, { fail, json });
+    if (/^\/v1\/nudge(\/|$)/.test(url.pathname)) return handleNudge(req, env, url, { fail, json });
+
     // Share links, idea pages' data, and sending ideas to other users' inboxes (see share.js).
     if (url.pathname === "/v1/share" || url.pathname === "/v1/send" || /^\/v1\/(idea|shared|inbox)(\/|$)/.test(url.pathname)) {
       const sh = await handleShare(req, env, url, { fail, json });
@@ -273,8 +279,13 @@ export default {
     return fail(req, env, 404, "not_found", "Not found.");
   },
 
-  // Daily schedule (see [triggers] in wrangler.toml): write a fresh brief.
+  // Schedules (see [triggers] in wrangler.toml).
   async scheduled(event, env, ctx) {
+    if (event.cron === "*/30 * * * *") {
+      ctx.waitUntil(runNudges(env, event.scheduledTime).then(r => { if (r.sent || r.gone || r.failed) console.log("nudges", JSON.stringify(r)); })
+        .catch(e => console.error("nudges failed", String(e?.message || e))));
+      return;
+    }
     if (event.cron === "0 20 * * SUN") {
       ctx.waitUntil(generateDrops(env).catch(e => console.error("scheduled drops failed", String(e?.message || e))));
       return;

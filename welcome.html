@@ -347,6 +347,21 @@
   var deck = document.getElementById("deck"), prev = document.getElementById("demoPrev"), next = document.getElementById("demoNext"), count = document.getElementById("demoCount");
   var slides = Array.prototype.slice.call(deck.children), total = slides.length - 1, at = 0, goal = 0, settle = null, onScreen = false, timer = null, read = [];
   try { read = JSON.parse(localStorage.getItem("kernel-home-reads") || "[]"); if (!Array.isArray(read)) read = []; } catch (e) {}
+  // Daily visit totals: each adds 1 on the server at most once a day per browser. No id is sent.
+  function hit(e) {
+    try {
+      var dev = location.hostname === "localhost" && localStorage.getItem("kernel-dev-server");
+      if (!/(^|\.)kernelreads\.com$/.test(location.hostname) && !dev) return;
+      if (navigator.webdriver || navigator.globalPrivacyControl || (JSON.parse(localStorage.getItem("kernel-app-v2") || "{}").statsOn === false)) return;
+      var d = new Date(), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      var seen = JSON.parse(localStorage.getItem("kernel-hits") || "{}"); if (seen.day !== day) seen = { day: day, sent: [] };
+      if (seen.sent.indexOf(e) >= 0) return;
+      seen.sent.push(e); localStorage.setItem("kernel-hits", JSON.stringify(seen));
+      navigator.sendBeacon((dev || "https://kernel-beta.kernel-beta.workers.dev") + "/v1/hit", JSON.stringify({ e: e, from: localStorage.getItem("kernel-from") || "" }));
+    } catch (err) {}
+  }
+  try { var from = (location.search.match(/[?&]from=([a-z]{1,20})(&|$)/) || [])[1]; if (from) localStorage.setItem("kernel-from", from); } catch (e) {}
+  hit("visit");
   function go(i) { goal = Math.max(0, Math.min(total, i)); deck.scrollTo({ left: slides[goal].offsetLeft - slides[0].offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
   function watch() {
     clearTimeout(timer);
@@ -359,6 +374,8 @@
     slides.forEach(function (s, i) { if (Math.abs(s.offsetLeft - left) < Math.abs(slides[best].offsetLeft - left)) best = i; });
     if (deck.scrollLeft + deck.clientWidth >= deck.scrollWidth - 2) best = total;
     at = best;
+    if (at > 0) hit("swipe");
+    if (at === total) hit("end");
     clearTimeout(settle); settle = setTimeout(function () { goal = at; }, 200); // quick taps on Next add up; a swipe resets this
     prev.disabled = at === 0;
     next.style.visibility = at === total ? "hidden" : "";
