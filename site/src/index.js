@@ -10,7 +10,7 @@ const short = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, 
 
 function page({ idea, path, openHash, noindex }) {
   const title = idea ? idea.title : "Idea not found";
-  const desc = idea ? short(idea.body, 200) : "This shared idea isn't available any more. Kernel has thousands more 30-second reads.";
+  const desc = idea ? short(idea.body, 200) : "This shared idea isn't available any more. Kernel has hundreds more 30-second reads.";
   const isNews = idea?.kind === "news";
   const eyebrow = idea ? [isNews ? "News" : null, idea.topic, idea.sub ? "› " + idea.sub : null].filter(Boolean).join(" ") : "";
   return `<!doctype html>

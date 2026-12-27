@@ -26,7 +26,7 @@
   html { scroll-behavior: smooth; }
   :root { --doodles: url("icons/doodles.svg"); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --doodles: url("icons/doodles-light.svg"); } }
-  body { margin: 0; background-color: var(--bg); background-image: var(--doodles); background-size: 420px 420px; color: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background-color: var(--bg); color: var(--ink); font-family: "Bricolage Grotesque", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
   a { color: var(--accent); }
   .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 10px; font-weight: 700; font-size: 16px; text-decoration: none; border: 1px solid transparent; }
@@ -38,6 +38,7 @@
   h2 { margin: 0 0 12px; font-size: clamp(30px, 4vw, 42px); letter-spacing: -.03em; line-height: 1.1; }
   .lede { margin: 0; font-family: "Source Serif 4", Georgia, serif; font-size: 19px; line-height: 1.6; color: var(--body); max-width: 620px; }
   .hl { background: linear-gradient(transparent 58%, var(--mark) 58%); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hl { background: linear-gradient(transparent 58%, color-mix(in srgb, var(--mark) 38%, transparent) 58%); } }
   /* header */
   header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   header.top .wrap { display: flex; align-items: center; gap: 12px 28px; flex-wrap: wrap; min-height: 64px; }
@@ -57,18 +58,30 @@
   .hero .lede { margin: 22px 0 30px; font-size: 20px; }
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
   .fine { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
-  .phone-wrap { flex: 1 1 300px; display: flex; justify-content: center; }
-  .phone { width: 300px; height: 590px; border-radius: 42px; background: #18223a; padding: 11px; box-shadow: 0 30px 60px rgba(24,34,58,.18); }
-  .screen { height: 100%; border-radius: 32px; background: #fafbfc; padding: 26px 18px; display: flex; flex-direction: column; gap: 14px; color: #18223a; }
-  .screen .meta { display: flex; justify-content: space-between; font-size: 12px; color: #5d6680; }
-  .screen .idea { flex: 1; background: #fff; border: 1px solid #e6e9f0; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; }
-  .screen .topic { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #5d6680; font-weight: 500; }
+  .phone-wrap { flex: 1 1 340px; min-width: 0; display: flex; justify-content: center; }
+  .phone { width: 340px; height: 610px; border-radius: 42px; background: #18223a; padding: 11px; box-shadow: 0 30px 60px rgba(24,34,58,.18); }
+  .screen { height: 100%; border-radius: 32px; background: var(--soft); padding: 22px 0 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .screen .meta { display: flex; justify-content: space-between; gap: 10px; padding: 0 20px; font-size: 13px; color: var(--muted); }
+  .deck { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
+  .deck::-webkit-scrollbar { display: none; }
+  .deck .idea { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .deck .topic { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-  .screen h3 { margin: 0; font-size: 24px; line-height: 1.12; letter-spacing: -.02em; }
-  .screen p { margin: 0; font-family: "Source Serif 4", Georgia, serif; font-size: 15.5px; line-height: 1.55; color: #3d4762; }
-  .screen .acts { margin-top: auto; display: flex; gap: 6px; }
-  .screen .acts span { border: 1px solid #e6e9f0; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-  .screen .hint { text-align: center; font-size: 12px; color: #8790a6; }
+  .deck h3 { margin: 0; font-size: 24px; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+  .deck p { margin: 0; font-family: "Source Serif 4", Georgia, serif; font-size: 16.5px; line-height: 1.5; color: var(--body); }
+  .deck .src { margin-top: auto; font-size: 13px; color: var(--muted); }
+  .deck .done { justify-content: center; }
+  .demo-nav { display: flex; gap: 8px; padding: 0 16px; }
+  .demo-nav button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 700 15px "Bricolage Grotesque", system-ui, sans-serif; cursor: pointer; }
+  .demo-nav button:disabled { opacity: .45; cursor: default; }
+  .demo-nav .next { flex: 1; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  /* The doodles sit in the margins and behind the phone, never behind text. */
+  .hero, section.band, .final { position: relative; isolation: isolate; overflow: clip; }
+  .hero::before, section.band::before, .final::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--doodles) 0 0 / 420px 420px; --edge: linear-gradient(90deg, #000, transparent max(0px, 50% - 570px), transparent min(100%, 50% + 570px), #000); -webkit-mask-image: var(--edge); mask-image: var(--edge); }
+  .hero::before { --edge: linear-gradient(90deg, #000, transparent max(0px, 50% - 570px), transparent 58%, #000 68%); }
+  .premium::before { background-image: url("icons/doodles-light.svg"); }
+  .final::before { background-image: url("icons/doodles.svg"); }
+  @media (max-width: 1160px) { .hero::before, section.band::before, .final::before { display: none; } }
   /* sections */
   section.band { padding: 88px 0; }
   section.soft { background-color: color-mix(in srgb, var(--soft) 88%, transparent); }
@@ -80,7 +93,7 @@
   .step p, .feature p { margin: 0; color: var(--muted); line-height: 1.55; }
   .features { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px 36px; }
   .feature svg { color: var(--accent); margin-bottom: 10px; }
-  .premium { background: var(--dark) url("icons/doodles-light.svg") 0 0 / 420px 420px; color: #fff; }
+  .premium { background: var(--dark); color: #fff; }
   .premium .eyebrow { color: var(--mark); }
   .premium .lede { color: var(--dark-text); }
   .premium-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
@@ -105,13 +118,43 @@
   .faq summary::after { content: "+"; color: var(--muted); font-weight: 500; }
   .faq details[open] summary::after { content: "−"; }
   .faq p { margin: 0 0 20px; color: var(--body); line-height: 1.6; }
-  .final { background: var(--mark) url("icons/doodles.svg") 0 0 / 420px 420px; color: var(--mark-ink); text-align: center; padding: 80px 0; }
+  .final { background: var(--mark); color: var(--mark-ink); text-align: center; padding: 80px 0; }
   .final h2 { color: var(--mark-ink); }
   .final p { margin: 0 0 28px; font-size: 18px; }
   .final .btn { background: #18223a; color: #fff; }
   footer { padding: 48px 0; color: var(--muted); font-size: 15px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: center; }
   footer a { color: var(--muted); }
+  /* phones: the ideas come first, and the rest is shorter */
+  @media (max-width: 720px) {
+    .hero { padding: 28px 0 44px; }
+    .hero .wrap { gap: 24px; }
+    .hero .eyebrow { display: none; }
+    .hero h1 { font-size: clamp(34px, 10.5vw, 44px); }
+    .hero .lede { margin: 12px 0 18px; font-size: 17px; line-height: 1.5; }
+    .hero .fine { margin-top: 12px; }
+    .hero .cta-row .ghost { display: none; }
+    .phone-wrap { flex-basis: 100%; margin: 0 -24px; }
+    .phone { width: 100%; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    .screen { background: none; padding: 0; }
+    .deck, .screen .meta, .demo-nav { padding-left: 24px; padding-right: 24px; }
+    .deck { scroll-padding: 0 24px; }
+    .deck .idea { flex-basis: 94%; }
+    section.band { padding: 48px 0; }
+    .steps, .premium-grid, .plans { gap: 12px; margin-top: 22px; }
+    .step { padding: 18px; }
+    .step .n { margin-bottom: 6px; }
+    .step h3, .feature h3 { font-size: 18px; margin-bottom: 4px; }
+    .features { gap: 20px; margin-top: 24px; }
+    .feature { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 14px; }
+    .feature svg { grid-row: span 2; margin: 2px 0 0; }
+    .p-card { padding: 16px 18px; }
+    .p-card h3 { margin-bottom: 4px; }
+    .plan { padding: 22px; }
+    .lede { font-size: 17px; line-height: 1.5; }
+    .final { padding: 52px 0; }
+    footer { padding: 32px 0; }
+  }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 </style>
 </head>
@@ -143,18 +186,55 @@
 <a class="btn primary" href="./#start">Start reading free</a>
 <a class="btn ghost" href="#how">See how it works</a>
 </div>
-<p class="fine">Free plan, no card. Sign up with just your email. Works on phone, tablet and computer.</p>
+<p class="fine">Free, with no sign-up needed to start. Works on phone, tablet and computer.</p>
 </div>
-<div class="phone-wrap" aria-hidden="true">
-<div class="phone"><div class="screen">
-<div class="meta"><span>Ideas for you</span><span>3 of 5 today</span></div>
-<div class="idea">
+<div class="phone-wrap">
+<div class="phone"><div class="screen" role="region" aria-label="Try Kernel: 6 ideas to read">
+<div class="meta"><span>Try it: real ideas from Kernel</span><span id="demoCount">1 of 6</span></div>
+<div class="deck" id="deck" tabindex="0" aria-label="Ideas. Swipe or use the buttons to move.">
+<article class="idea" data-id="s12" aria-label="Idea 1 of 6">
+<span class="topic"><span class="dot" style="background:#1f8a5b"></span>Investing &amp; Money</span>
+<h3>Wait 48 hours before non-essential buys</h3>
+<p>Many impulse purchases lose their appeal after a short delay. Add items to a list with the date, and only buy if you still want them two days later. You keep what you value and skip the rest.</p>
+<span class="src">Idea: Cooling-off rule</span>
+</article>
+<article class="idea" data-id="lib-atomic-habits-4" aria-label="Idea 2 of 6">
 <span class="topic"><span class="dot" style="background:#c2410c"></span>Brain &amp; Habits</span>
-<h3>Make it so easy you can't say no.</h3>
-<p>Shrink a new habit until it takes two minutes. <span class="hl" style="background:linear-gradient(transparent 0,#ffe15a 0);color:#2a2405">Showing up matters more than the size of the step.</span></p>
-<div class="acts"><span>Go deeper</span><span>Stash</span><span>Share</span></div>
+<h3>Make it easy with the two-minute rule</h3>
+<p>Reduce friction for good habits and add it to bad ones. Scale any new habit down to a version that takes two minutes: read one page, put on running shoes, write one sentence. The point is to master the habit of showing up before you worry about doing more. Prepare your environment so the right action is the easiest one.</p>
+<span class="src">Atomic Habits by James Clear</span>
+</article>
+<article class="idea" data-id="s7" aria-label="Idea 3 of 6">
+<span class="topic"><span class="dot" style="background:#7c3aed"></span>Psychology</span>
+<h3>Losses feel about twice as strong as gains</h3>
+<p>Losing $50 stings more than finding $50 pleases. That imbalance makes us hold bad investments and avoid useful risks. Ask yourself: if I didn't already own this, would I choose it today?</p>
+<span class="src">Idea: Loss aversion</span>
+</article>
+<article class="idea" data-id="lib-intelligent-investor-1" aria-label="Idea 4 of 6">
+<span class="topic"><span class="dot" style="background:#1f8a5b"></span>Investing &amp; Money</span>
+<h3>Mr. Market offers prices, not instructions</h3>
+<p>Imagine a business partner who turns up every day offering to buy your share or sell you his, at a price that swings with his mood. Some days he's euphoric, other days he's despairing. You're free to ignore him, or to trade with him when his price is foolish. Market prices work the same way. A falling price is not news that your business got worse; it may simply be an opportunity.</p>
+<span class="src">The Intelligent Investor by Benjamin Graham</span>
+</article>
+<article class="idea" data-id="s18" aria-label="Idea 5 of 6">
+<span class="topic"><span class="dot" style="background:#2b47c9"></span>Communication</span>
+<h3>Repeat back what you heard before replying</h3>
+<p>A one-line summary of the other person's point, like “So the main worry is the deadline?”, shows you listened and catches misunderstandings early. Disagreements shrink when people feel understood first.</p>
+<span class="src">Idea: Reflective listening</span>
+</article>
+<article class="idea" data-id="s14" aria-label="Idea 6 of 6">
+<span class="topic"><span class="dot" style="background:#be185d"></span>Health</span>
+<h3>Consistent wake times beat long lie-ins</h3>
+<p>Your body clock sets itself mostly by when you get up and see daylight. Waking at the same time every day, weekends included, makes falling asleep at night easier than trying to catch up on sleep.</p>
+<span class="src">Idea: Circadian anchoring</span>
+</article>
+<article class="idea done">
+<h3>That's 6 ideas in about 2 minutes.</h3>
+<p>There are hundreds more, with new ones every week. No sign-up needed to keep going.</p>
+<a class="btn primary" href="./#start">Keep reading free</a>
+</article>
 </div>
-<div class="hint">Swipe up for the next idea</div>
+<div class="demo-nav"><button type="button" id="demoPrev" aria-label="Previous idea" disabled>Back</button><button type="button" id="demoNext" class="next">Next idea</button></div>
 </div></div>
 </div>
 </div>
@@ -164,8 +244,8 @@
 <div class="wrap">
 <h2>How Kernel works</h2>
 <div class="steps">
-<div class="step"><p class="n">01</p><h3>Pick what you're into</h3><p>Choose topics like investing, psychology or habits, and fine-tune them. Turn the daily news brief on or off.</p></div>
-<div class="step"><p class="n">02</p><h3>Swipe 30-second ideas</h3><p>One idea at a time, full screen. Tap More or Less like this and your feed learns what you enjoy.</p></div>
+<div class="step"><p class="n">01</p><h3>Swipe 30-second ideas</h3><p>One idea at a time, full screen. Tap More or Less like this and your feed learns what you enjoy.</p></div>
+<div class="step"><p class="n">02</p><h3>Shape your feed</h3><p>Tell Kernel which topics you want more of, like investing, psychology or habits. Turn the daily news brief on or off.</p></div>
 <div class="step"><p class="n">03</p><h3>Keep what matters</h3><p>Stash ideas into collections, go deeper on the ones that click, and build a daily streak.</p></div>
 </div>
 </div>
@@ -260,5 +340,38 @@
 <span>© 2026 Kernel</span>
 </div>
 </footer>
+<script>
+// The reader on this page. Ideas someone really reads here (2 seconds or more on screen) are remembered on
+// this device, so the app starts with them already counted and doesn't show them again.
+(function () {
+  var deck = document.getElementById("deck"), prev = document.getElementById("demoPrev"), next = document.getElementById("demoNext"), count = document.getElementById("demoCount");
+  var slides = Array.prototype.slice.call(deck.children), total = slides.length - 1, at = 0, goal = 0, settle = null, onScreen = false, timer = null, read = [];
+  try { read = JSON.parse(localStorage.getItem("kernel-home-reads") || "[]"); if (!Array.isArray(read)) read = []; } catch (e) {}
+  function go(i) { goal = Math.max(0, Math.min(total, i)); deck.scrollTo({ left: slides[goal].offsetLeft - slides[0].offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+  function watch() {
+    clearTimeout(timer);
+    var id = slides[at].dataset.id;
+    if (!onScreen || document.hidden || !id || read.indexOf(id) >= 0) return;
+    timer = setTimeout(function () { read.push(id); try { localStorage.setItem("kernel-home-reads", JSON.stringify(read)); } catch (e) {} }, 2000);
+  }
+  function update() {
+    var best = 0, left = deck.scrollLeft + slides[0].offsetLeft;
+    slides.forEach(function (s, i) { if (Math.abs(s.offsetLeft - left) < Math.abs(slides[best].offsetLeft - left)) best = i; });
+    if (deck.scrollLeft + deck.clientWidth >= deck.scrollWidth - 2) best = total;
+    at = best;
+    clearTimeout(settle); settle = setTimeout(function () { goal = at; }, 200); // quick taps on Next add up; a swipe resets this
+    prev.disabled = at === 0;
+    next.style.visibility = at === total ? "hidden" : "";
+    count.textContent = at === total ? "Done" : (at + 1) + " of " + total;
+    watch();
+  }
+  prev.onclick = function () { go(goal - 1); };
+  next.onclick = function () { go(goal + 1); };
+  deck.addEventListener("scroll", update, { passive: true });
+  document.addEventListener("visibilitychange", watch);
+  if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { onScreen = e[0].isIntersecting; watch(); }, { threshold: 0.6 }).observe(deck);
+  update();
+})();
+</script>
 </body>
 </html>

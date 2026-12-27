@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "23 · 24 Dec 2026";
+  const APP_VERSION = "24 · 27 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -101,7 +101,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   // ---------- storage (per device, best effort) ----------
   const KEY = "kernel-app-v2";
   const defaults = () => ({
-    onboarded: false, interests: [], goal: 5, theme: "system",
+    onboarded: false, topicsAsked: true, quick: false, interests: [], goal: 5, theme: "system",
     read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
@@ -582,7 +582,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const root = h("div", { class: "focus reel-mode", role: "dialog", "aria-modal": "true", "aria-label": title || "Reading" });
     const counter = h("span", { class: "reel-count" });
     const reel = h("div", { class: "reel", tabindex: "0" });
-    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); opts.onClose?.(); };
+    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); opts.onClose?.(); if (opts.mode !== "news" && readThisSession) askTopics(() => render()); };
     root.append(h("div", { class: "reel-top" },
       h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")),
       h("span", { class: "reel-title" }, title || "Reading"), counter), reel);
@@ -724,6 +724,14 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
       active = i; activeSince = Date.now();
       if (i > 0 && !S.reelHintSeen) { S.reelHintSeen = true; save(); reel.querySelector(".reel-hint")?.remove(); }
       updateCounter(); topUp();
+      if (!S.topicsAsked && opts.mode !== "news" && readThisSession >= 3) askTopics((changed) => { activeSince = Date.now(); if (changed) retune(); });
+    }
+    // New topics chosen while reading: swap the cards not reached yet for ones that match.
+    function retune() {
+      if (!endless) return;
+      for (const x of deck.splice(active + 1)) inDeck.delete(x.id);
+      [...reel.querySelectorAll(".reel-item")].forEach(el => { if (el.dataset.end || Number(el.dataset.i) > active) { obs.unobserve(el); el.remove(); } });
+      ended = false; topUp();
     }
     const obs = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting && e.intersectionRatio >= 0.6) {
@@ -932,7 +940,7 @@ ${text}
     if (S.newsChoiceMade || !S.onboarded || !allBriefStories().length) return null;
     return h("section", { class: "notice news-choice", "aria-label": "Daily news brief" },
       h("strong", null, "Keep the daily news brief?"),
-      h("span", null, "Kernel now includes the 6 biggest stories each morning as 30-second reads, on their own card on the home screen. It's your choice, and you can pick sections in Settings."),
+      h("span", null, "Kernel includes the 6 biggest stories each morning as 30-second reads, on their own card on the home screen. It's your choice, and you can pick sections in Settings."),
       h("div", { class: "row" },
         h("button", { class: "btn", onclick: () => { setNews(true); toast("News brief kept"); render(); } }, "Keep it"),
         h("button", { class: "btn ghost", onclick: () => { setNews(false); toast("News is off. Turn it back on in Settings."); render(); } }, "Turn off")));
@@ -1944,8 +1952,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   // Counts only (no titles, text or names), linked to the invite code or, without one, the signed-in account.
   // Kept on the device until sent. Never sent if switched off in Settings, or with neither a code nor an account.
   const statsActive = () => !IN_CLAUDE && !!BETA_SERVER && (!!S.inviteCode || !!ACC?.token) && S.statsOn !== false;
-  // People counted through their account are told first: nothing is sent until they've seen the notice.
-  const statsMaySend = () => statsActive() && (!!S.inviteCode || !!S.statsNoticeSeen);
+  // People are told first: nothing is sent until they've seen the notice.
+  const statsMaySend = () => statsActive() && !!S.statsNoticeSeen;
   function track(key, n = 1) {
     if (IN_CLAUDE || S.statsOn === false) return;
     const d = today();
@@ -2103,7 +2111,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const accountsPreview = () => { try { return localStorage.getItem("kernel-accounts-preview") === "1"; } catch (e) { return false; } };
   const accountsOn = () => !IN_CLAUDE && (accountsOpen || accountsPreview() || !!ACC);
   // Kept on this device only: secrets, caches and beta counters.
-  const LOCAL_ONLY = ["apiKey", "statsPending", "statsLastSent", "statsNoticeSeen", "deepCache", "brief", "drops", "lastOpenAt", "installDismissed"];
+  const LOCAL_ONLY = ["quick", "apiKey", "statsPending", "statsLastSent", "statsNoticeSeen", "deepCache", "brief", "drops", "lastOpenAt", "installDismissed"];
   const syncable = () => { const o = { ...S }; LOCAL_ONLY.forEach(k => delete o[k]); return o; };
   const withLocal = (remote) => { const keep = {}; LOCAL_ONLY.forEach(k => { if (k in S) keep[k] = S[k]; }); return Object.assign(defaults(), remote, keep); };
   const unionArr = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
@@ -2113,6 +2121,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     if (!a.onboarded) return b;
     const out = Object.assign({}, b, a);
     out.onboarded = true;
+    out.topicsAsked = a.topicsAsked !== false || b.topicsAsked !== false;
+    // Started here without any setup, then signed in: settings never touched on this device don't replace the account's.
+    if (S.quick && !ACC?.base) {
+      const d = defaults();
+      for (const k of ["goal", "theme", "statsOn", "newsOn", "newsChoiceMade", "newsPlace"]) if (k in b && a[k] === d[k]) out[k] = b[k];
+    }
     out.read = { ...(b.read || {}), ...(a.read || {}) };
     out.days = { ...(b.days || {}) };
     for (const [d, n] of Object.entries(a.days || {})) out.days[d] = Math.max(n || 0, out.days[d] || 0);
@@ -2499,56 +2513,54 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     ];
   }
 
-  // ---------- onboarding ----------
-  function showOnboarding() {
-    let step = 0; const picks = new Set(S.interests); let goal = S.goal; let wantNews = S.newsOn !== false;
-    const mutedSubs = new Set(S.subMuted || []); let refineOpen = false;
-    const root = h("div", { class: "onboard", role: "dialog", "aria-modal": "true", "aria-label": "Welcome to Kernel" });
-    const inner = h("div", { class: "onboard-inner" });
-    root.append(inner);
-    const finish = () => { S.interests = [...picks]; S.subMuted = [...mutedSubs].filter(k => picks.has(k.split("›")[0])); S.goal = goal; S.onboarded = true; if (!IN_CLAUDE && BETA_SERVER) setNews(wantNews); save(); root.remove(); document.body.style.overflow = ""; render(); showWelcome(); };
-    function draw() {
-      const hasNewsStep = !IN_CLAUDE && !!BETA_SERVER;
-      const steps = hasNewsStep ? [0, 1, 2, 3] : [0, 1, 2];
-      const dots = h("div", { class: "step-dots", "aria-hidden": "true" }, steps.map(i => h("i", { class: i <= step ? "on" : "" })));
-      if (step === 2 && !hasNewsStep) step = 3;
-      if (step === 0) inner.replaceChildren(dots,
-        h("h1", null, "Big ideas, ", h("span", { class: "hl" }, "one minute"), " at a time."),
-        h("p", { class: "lede", style: "font-size:17px" }, "Kernel gives you short, useful ideas and 5-minute book summaries. Stash the ones you like, build a daily habit, and turn your own reading into cards with Claude."),
-        h("button", { class: "btn block", onclick: () => { step = 1; draw(); } }, "Get started"));
-      else if (step === 1) inner.replaceChildren(dots,
-        h("h1", null, "What do you want to get better at?"),
-        h("p", { class: "lede" }, "Pick a few. You'll see these first, and you can change them any time."),
-        ...topicPicker({
-          isOn: (t) => picks.has(t),
-          toggle: (t) => { picks.has(t) ? picks.delete(t) : picks.add(t); draw(); },
-          isSubOn: (t, s) => !mutedSubs.has(subKey(t, s)),
-          toggleSub: (t, s) => { const k = subKey(t, s); mutedSubs.has(k) ? mutedSubs.delete(k) : mutedSubs.add(k); draw(); },
-          news: false, openRefine: refineOpen, onRefineToggle: (o) => { refineOpen = o; }
-        }),
-        h("button", { class: "btn block", onclick: () => { step = 2; draw(); } }, picks.size ? `Continue with ${picks.size}` : "Skip for now"));
-      else if (step === 2) {
-        const sample = allBriefStories().slice(0, 3).map(s => [s.topic, s.title]);
-        const preview = sample.length ? sample : [["World", "The biggest world story of the morning"], ["Business & Markets", "What moved markets and why"], ["Tech & Science", "A discovery worth knowing about"]];
-        inner.replaceChildren(dots,
-          h("h1", null, "Want a 2-minute ", h("span", { class: "hl" }, "daily news brief"), "?"),
-          h("p", { class: "lede" }, "Every morning: the 6 biggest stories from the BBC, The Guardian, NPR, Al Jazeera and ABC, each as a 30-second read with a link to the full article."),
-          h("ol", { class: "brief-list brief-preview" }, preview.map(([sec, t]) => h("li", null, h("span", { class: "brief-sec" }, sec), h("span", null, t)))),
-          h("div", { class: "seg", role: "group", "aria-label": "Daily news brief" },
-            h("button", { "aria-pressed": String(wantNews), onclick: () => { wantNews = true; draw(); } }, "Yes, include news"),
-            h("button", { "aria-pressed": String(!wantNews), onclick: () => { wantNews = false; draw(); } }, "No news, thanks")),
-          h("p", { class: "hint", style: "margin:0" }, "You can change this any time in Settings."),
-          h("button", { class: "btn block", onclick: () => { step = 3; draw(); } }, "Continue"));
-      }
-      else inner.replaceChildren(dots,
-        h("h1", null, "How many ideas a day?"),
-        h("p", { class: "lede" }, "Small and steady beats big and rare. Each idea takes about 20 seconds."),
-        h("div", { class: "seg", role: "group" }, [[3, "3 · Easy"], [5, "5 · Steady"], [10, "10 · Keen"]].map(([v, l]) => h("button", { "aria-pressed": String(goal === v), onclick: () => { goal = v; draw(); } }, l))),
-        h("button", { class: "btn block", onclick: finish }, "Start reading"));
-    }
-    document.body.style.overflow = "hidden";
-    document.body.append(root);
+  // ---------- first run ----------
+  // New people go straight into reading: no setup screens. After 3 ideas (or when they close the reader) one
+  // question asks which topics they'd like more of. The daily goal and news brief can be changed in Settings.
+  function takeHomeReads() { // ideas already read in the reader on welcome.html
+    try {
+      const ids = JSON.parse(localStorage.getItem("kernel-home-reads") || "[]");
+      localStorage.removeItem("kernel-home-reads");
+      return Array.isArray(ids) ? ids.filter(x => typeof x === "string").slice(0, 10) : [];
+    } catch (e) { return []; }
+  }
+  const startWithoutSetup = () => { S.onboarded = true; S.welcomeSeen = true; S.topicsAsked = false; S.quick = true; save(); render(); };
+  async function quickStart() {
+    startWithoutSetup();
+    await libReady;
+    takeHomeReads().forEach(id => { if (ideaById(id)) markRead(id, { onlyAdd: true }); });
+    if (document.querySelector(".focus") || !startReading(null, "Ideas for you")) render();
+  }
+  // done(changed): changed is true if they picked any topics.
+  function askTopics(done) {
+    if (S.topicsAsked) return;
+    S.topicsAsked = true; save();
+    const picks = new Set(S.interests), mutedSubs = new Set(S.subMuted || []); let refineOpen = false;
+    const tellStats = statsActive() && !S.statsNoticeSeen;
+    const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Choose your topics" });
+    const scrim = h("div", { class: "scrim" }, sheet);
+    const finish = (keep) => {
+      if (keep) { S.interests = [...picks]; S.subMuted = [...mutedSubs].filter(k => picks.has(k.split("›")[0])); }
+      if (tellStats) { S.statsNoticeSeen = true; if (!S.inviteCode) S.statsPending = {}; }
+      save(); document.removeEventListener("keydown", onKey, true); scrim.remove(); done?.(keep && picks.size > 0);
+    };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); finish(false); } };
+    const draw = () => sheet.replaceChildren(...[
+      h("h4", null, "Good start. What would you like more of?"),
+      h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Pick a few and your next ideas will match. You can change this any time in Settings."),
+      ...topicPicker({
+        isOn: (t) => picks.has(t),
+        toggle: (t) => { picks.has(t) ? picks.delete(t) : picks.add(t); draw(); },
+        isSubOn: (t, s) => !mutedSubs.has(subKey(t, s)),
+        toggleSub: (t, s) => { const k = subKey(t, s); mutedSubs.has(k) ? mutedSubs.delete(k) : mutedSubs.add(k); draw(); },
+        news: false, openRefine: refineOpen, onRefineToggle: (o) => { refineOpen = o; }
+      }),
+      tellStats ? h("p", { class: "hint", style: "margin:0" }, "To help improve Kernel, the app sends simple counts (like app opens and ideas read, never titles or anything you type), linked to your invite code or account. You can turn this off in Settings.") : null,
+      picks.size ? h("button", { class: "btn block", onclick: () => finish(true) }, `Show me ${picks.size === 1 ? "this" : "these"}`) : null,
+      h("button", { class: "btn ghost block", onclick: () => finish(false) }, "Keep a mix of everything")
+    ].flat().filter(Boolean));
     draw();
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(scrim);
   }
 
   // ---------- routing ----------
@@ -2605,12 +2617,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   document.getElementById("betaBtn")?.addEventListener("click", () => openFeedback("header"));
   const moveCode = takeMoveFromHash();
   const openCode = takeOpenFromHash();
-  const firstSheet = () => { if (!S.onboarded) showOnboarding(); else showWelcome(); };
+  const firstSheet = () => { if (!S.onboarded) quickStart(); else showWelcome(); };
   const entry = location.hash === "#start" || location.hash === "#signin" ? location.hash.slice(1) : null;
   if (entry) history.replaceState(null, "", location.pathname + location.search + "#feed");
   if (entry === "signin" && !IN_CLAUDE) openSignIn(firstSheet);
   else if (moveCode) moveIn(moveCode).then(firstSheet);
-  else if (openCode) openShared(openCode, firstSheet);
+  else if (openCode) openShared(openCode, () => { if (!S.onboarded) startWithoutSetup(); else showWelcome(); }); // closing a shared idea lands on the home screen
   else firstSheet();
   updateInboxBadges();
   trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox();

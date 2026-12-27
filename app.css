@@ -237,7 +237,8 @@ nav.tabs a[aria-current="page"] { color: var(--ink); }
 nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 
 /* sheets, toasts */
-.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+/* above the reader (40) and Go deeper (45), which open sheets too */
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: var(--surface); width: 100%; max-width: 560px; border-radius: 20px 20px 0 0; padding: 18px max(18px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; max-height: 85vh; overflow-y: auto; }
 .sheet h4 { margin: 0; font-size: 18px; }
 .check-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
@@ -357,16 +358,6 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
 .brief-list li.read { opacity: .55; }
 .brief-sec { font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
-/* onboarding */
-.onboard { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto;
-  padding: calc(28px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
-.onboard-inner { max-width: 480px; margin: 0 auto; display: grid; gap: 18px; }
-.onboard h1 { font-size: clamp(30px, 8vw, 40px); line-height: 1.05; letter-spacing: -.03em; margin: 0; text-wrap: balance; }
-.onboard h1 .hl { padding: 0 2px; }
-.step-dots { display: flex; gap: 6px; }
-.step-dots i { width: 22px; height: 4px; border-radius: 4px; background: var(--chip); }
-.step-dots i.on { background: var(--ink); }
-
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* ---------- wide screens: sidebar, wide content and a side panel ----------
@@ -456,7 +447,6 @@ nav.tabs a[aria-current="page"] svg { color: var(--accent); }
   .deeper { padding-top: 32px; }
   .deeper-title { font-size: 34px; }
   .deeper .prose { font-size: 18px; }
-  .onboard-inner { max-width: 560px; }
 }
 
 @media (min-width: 1320px) {
@@ -585,7 +575,7 @@ svg.logo { width: 22px; height: 22px; flex: none; }
 :root { --doodles: url("icons/doodles.svg"); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --doodles: url("icons/doodles-light.svg"); } }
 :root[data-theme="dark"] { --doodles: url("icons/doodles-light.svg"); }
-body, .focus, .onboard, .deeper {
+body, .focus, .deeper {
   background-color: var(--bg);
   background-image:
     var(--doodles),
