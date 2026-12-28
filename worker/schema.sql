@@ -14,6 +14,16 @@ CREATE TABLE IF NOT EXISTS nudges (
 );
 CREATE INDEX IF NOT EXISTS nudges_due ON nudges (tz, at);
 
+-- Refusals by push services, as daily totals, to find out why nudges fail. No device address.
+CREATE TABLE IF NOT EXISTS push_refusals (
+  day TEXT NOT NULL,
+  service TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, service, status, reason)
+);
+
 -- Visit totals: one row per day, event and source. Nothing here identifies a visitor.
 CREATE TABLE IF NOT EXISTS hits (
   day TEXT NOT NULL,

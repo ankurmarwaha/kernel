@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "26 · 28 Dec 2026";
+  const APP_VERSION = "27 · 28 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -1979,33 +1979,42 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return !isIOS() ? "no" : isStandalone() ? "readd" : "install";
     return Notification.permission === "denied" ? "blocked" : "ok";
   }
-  const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("Kernel isn't ready for notifications yet. Reload and try again.")), 8000))]);
+  // Each step has a time limit and a code, so a phone that gets stuck says where.
+  const within = (secs, code, text, job) => Promise.race([Promise.resolve(job).catch(e => { throw new Error(`${text} (${code}: ${e?.name || "Error"}${e?.message ? ", " + String(e.message).slice(0, 120) : ""})`); }),
+    new Promise((_, no) => setTimeout(() => no(new Error(`${text} (${code}: no answer)`)), secs * 1000))]);
+  const swReady = () => within(10, "N2", "Kernel isn't ready for notifications yet. Close and reopen it, then try again.", navigator.serviceWorker.ready);
   async function subscribeNudge(time) {
     const reg = await swReady();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
-      const key = (await (await fetch(NUDGE_API() + "/key")).json()).key;
+      const key = (await within(15, "N3", "Couldn't reach Kernel's server. Check your connection and try again.", fetch(NUDGE_API() + "/key").then(r => r.json()))).key;
       const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+      sub = await within(25, "N4", "Your device didn't let Kernel set up notifications.", reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }));
     }
     const tz = myZone();
-    const r = await fetch(NUDGE_API(), { method: "POST", body: JSON.stringify({ sub: sub.toJSON(), time, tz }) });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j?.error?.message || "Couldn't turn on the nudge. Try again."); }
+    const r = await within(20, "N5", "Couldn't reach Kernel's server. Check your connection and try again.", fetch(NUDGE_API(), { method: "POST", body: JSON.stringify({ sub: sub.toJSON(), time, tz }) }));
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j?.error?.message || "Couldn't turn on the nudge. Try again.") + ` (N6: ${r.status})`); }
     S.nudge = { time, tz }; save(); saveNudgeNote();
   }
-  let nudgeBusy = false;
+  let nudgeBusy = false, nudgeNote = null; // the note stays under the setting until the next try
   async function turnOnNudge(time) {
     if (nudgeBusy) return; nudgeBusy = true;
+    const say = (text, err) => { nudgeNote = { text, err }; if (current() === "settings") render(); };
     try {
-      if (await Notification.requestPermission() !== "granted") { toast("Notifications are off for Kernel. You can allow them in your device's settings."); return; }
+      const asked = Notification.requestPermission(); // must be the first thing after the tap, or iPhones ignore it
+      say("If your phone asks, tap Allow.");
+      const answer = await within(90, "N1", "Your phone didn't ask about notifications.", asked);
+      if (answer !== "granted") { const t = `Notifications aren't allowed for Kernel. Allow them in your phone's Settings, under Notifications, then Kernel. (N1: ${answer})`; say(t, true); toast(t); return; }
+      say("Turning on…");
       const changed = !!S.nudge;
       await subscribeNudge(time);
+      nudgeNote = { text: changed ? "Time saved." : "Done. A \"Daily nudge is on\" notification should arrive now. If it doesn't, check that Focus and Do Not Disturb are off." };
       toast(changed ? `Nudge moved to ${clock(time)}` : `You'll get one nudge a day at ${clock(time)}`);
-    } catch (e) { toast(e?.message || "Couldn't turn on the nudge. Try again."); }
+    } catch (e) { const t = e?.message || "Couldn't turn on the nudge. Try again."; nudgeNote = { text: t, err: true }; toast(t); }
     finally { nudgeBusy = false; render(); }
   }
   async function turnOffNudge() {
-    S.nudge = null; S.nudgeDismissed = true; save(); render();
+    S.nudge = null; S.nudgeDismissed = true; nudgeNote = null; save(); render();
     try {
       const sub = await (await swReady()).pushManager.getSubscription();
       if (sub) { await sub.unsubscribe(); await fetch(NUDGE_API() + "/off", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) }); }
@@ -2061,7 +2070,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("div", { class: "row" },
         h("label", { class: "field", for: "nudgeAt", style: "margin:0;flex:1;min-width:0" }, "Time", pick),
         S.nudge ? h("button", { class: "btn ghost", style: "align-self:end", onclick: turnOffNudge }, "Turn off")
-          : h("button", { class: "btn", style: "align-self:end", onclick: () => turnOnNudge(pick.value) }, "Turn on"))
+          : h("button", { class: "btn", style: "align-self:end", disabled: nudgeBusy, onclick: () => turnOnNudge(pick.value) }, nudgeBusy ? "Turning on…" : "Turn on")),
+      nudgeNote ? h("div", { class: "status" + (nudgeNote.err ? " err" : ""), role: "status", style: "margin:0;overflow-wrap:anywhere" }, nudgeNote.text) : null
     ];
   }
 
@@ -2758,7 +2768,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     // Phones keep an installed app open in the background for days, so look for a new version each time it's
     // reopened, and switch to it then. Never while someone is reading, typing or partway through something.
     let hadWorker = !!navigator.serviceWorker.controller, updated = false, shownAt = Date.now();
-    const inUse = () => document.querySelector(".focus, .scrim, .deeper") || busy || draft.text || preview.length || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    const inUse = () => document.querySelector(".focus, .scrim, .deeper") || busy || nudgeBusy || draft.text || preview.length || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
     const switchOver = () => { if (updated && !document.hidden && Date.now() - shownAt < 15000 && !inUse()) { saveNudgeNote(); location.reload(); } };
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) { updated = true; switchOver(); } hadWorker = true; });
     document.addEventListener("visibilitychange", () => {

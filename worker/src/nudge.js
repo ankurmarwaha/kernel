@@ -63,10 +63,16 @@ async function send(env, sub, message) {
       headers: { Authorization: await vapidHeader(env, sub.endpoint), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "14400", Urgency: "normal" },
       body: await encrypt(JSON.stringify(message), sub.p256dh, sub.auth)
     });
-    await res.body?.cancel();
-    if (!res.ok) console.error("push refused", new URL(sub.endpoint).hostname, res.status);
+    if (!res.ok) await refused(env, sub, res.status, (await res.text().catch(() => "")).replace(/<[^>]*>|\s+/g, " ").trim().slice(0, 120));
+    else await res.body?.cancel();
     return res.status;
-  } catch (e) { console.error("push failed", String(e?.message || e).slice(0, 200)); return 0; }
+  } catch (e) { await refused(env, sub, 0, String(e?.message || e).slice(0, 120)); return 0; }
+}
+async function refused(env, sub, status, reason) {
+  const service = new URL(sub.endpoint).hostname;
+  console.error("push refused", service, status, reason);
+  await env.DB.prepare("INSERT INTO push_refusals (day, service, status, reason, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT (day, service, status, reason) DO UPDATE SET n = n + 1")
+    .bind(new Date().toISOString().slice(0, 10), service, status, reason).run().catch(() => {});
 }
 
 // The local day and half-hour slot in a time zone. Throws for an unknown zone.

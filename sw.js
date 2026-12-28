@@ -1,6 +1,6 @@
 ﻿// Kernel service worker: makes the app open offline.
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = "kernel-v26";
+const VERSION = "kernel-v27";
 const NUDGE = "kernel-nudge"; // what the app leaves for the daily nudge to say (see saveNudgeNote in app.js)
 const SHELL = [
   "./", "./app.css", "./app.js", "./manifest.webmanifest",
