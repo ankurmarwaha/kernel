@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "28 · 28 Dec 2026";
+  const APP_VERSION = "29 · 28 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -102,7 +102,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   const KEY = "kernel-app-v2";
   const defaults = () => ({
     onboarded: false, topicsAsked: true, quick: false, nudge: null, nudgeDismissed: false, interests: [], goal: 5, theme: "system",
-    read: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
+    read: {}, review: {}, reviewDays: {}, badges: {}, stash: { "Saved": [] }, mine: [], days: {}, streak: 0, lastDay: null,
     apiKey: "", installDismissed: false,
     categories: [], books: [], booksDone: {}, bookChecks: {}, libState: {}, inviteCode: "", welcomeSeen: false,
     statsOn: true, statsPending: {}, statsLastSent: 0, statsNoticeSeen: false, lastOpenAt: 0, brief: null, newsKept: {}, reelHintSeen: false,
@@ -118,6 +118,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   function migrate() {
     S.interests = [...new Set(S.interests.map(renameTopic))];
     S.mine.forEach(i => { i.topic = renameTopic(i.topic); });
+    for (const k of ["review", "reviewDays", "badges"]) if (!S[k] || typeof S[k] !== "object") S[k] = {};
     if (!Array.isArray(S.categories)) S.categories = [];
     if (!Array.isArray(S.books)) S.books = [];
   }
@@ -242,6 +243,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     S.days[t] = (S.days[t] || 0) + 1;
     save();
     if (S.days[t] === S.goal) { track("goalMet"); toast("Daily goal reached. See you tomorrow."); buzz([20, 40, 20]); }
+    checkBadges();
   }
 
   function applyTheme() {
@@ -268,6 +270,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
   }
   const ICONS = {
     news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
+    recall: '<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 4v4.5h4.5M12 8v4.5l3 2"/>',
     chevDown: '<path d="M6 9l6 6 6-6"/>',
     arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     stash: '<path d="M6 3h12v18l-6-4-6 4z"/>',
@@ -583,7 +586,7 @@ Finally, remove friction for good habits and add friction for bad ones. Leave yo
     const root = h("div", { class: "focus reel-mode", role: "dialog", "aria-modal": "true", "aria-label": title || "Reading" });
     const counter = h("span", { class: "reel-count" });
     const reel = h("div", { class: "reel", tabindex: "0" });
-    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); opts.onClose?.(); if (opts.mode !== "news" && readThisSession) askTopics(() => render()); };
+    const close = () => { markActiveIfDwelled(); obs.disconnect(); root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; render(); opts.onClose?.(); if (opts.mode !== "news" && readThisSession) askTopics(() => { render(); celebrate(); }); celebrate(); };
     root.append(h("div", { class: "reel-top" },
       h("button", { class: "round-btn", "aria-label": "Close reader", onclick: close }, icon("close")),
       h("span", { class: "reel-title" }, title || "Reading"), counter), reel);
@@ -925,6 +928,7 @@ ${text}
       installBanner(),
       h("div", { class: "home-head" }, h("h1", { class: "view-title" }, greeting()), h("p", { class: "home-sub" }, homeSub())),
       homeHero(),
+      reviewCard(),
       newsChoiceCard(),
       h("label", { class: "search", for: "search" }, icon("search"), searchIn),
       h("div", { class: "chips", role: "toolbar", "aria-label": "Filter by topic" },
@@ -1179,10 +1183,13 @@ ${text}
     const best = Math.max(0, ...Object.values(S.days));
     return [
       h("h1", { class: "view-title" }, "Progress"),
-      h("div", { class: "stats" },
+      h("div", { class: "stats four" },
         h("div", { class: "stat" }, h("b", null, String(liveStreak())), h("span", null, "day streak")),
         h("div", { class: "stat" }, h("b", null, String(totalRead)), h("span", null, "ideas read")),
+        h("div", { class: "stat" }, h("b", null, String(rememberedCount())), h("span", null, "remembered")),
         h("div", { class: "stat" }, h("b", null, String(Object.keys(S.booksDone).length)), h("span", null, "books finished"))),
+      reviewCard(),
+      badgeSection(),
       h("h2", { class: "sub" }, "Last 12 weeks"),
       h("div", { class: "heat" },
         h("div", { class: "heat-grid", role: "img", "aria-label": "Reading activity over the last 12 weeks" }, cells),
@@ -1613,7 +1620,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("button", { class: "btn", onclick: () => openReader(ideas, b.title) }, icon("play"), "Read as cards"),
         h("button", { class: "btn ghost" + (done ? " done-btn" : ""), "aria-pressed": String(done), onclick: () => {
           if (done) delete S.booksDone[b.id]; else { S.booksDone[b.id] = today(); track("booksFinished"); toast("Marked as finished"); buzz([15, 30, 15]); }
-          save(); render();
+          save(); render(); checkBadges();
         } }, icon("check"), done ? "Finished" : "Mark finished"),
         h("button", { class: "icon-btn only", style: "height:46px;width:46px", "aria-label": "Share book summary", onclick: shareBook }, icon("share"))),
 
@@ -2283,6 +2290,16 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     out.read = { ...(b.read || {}), ...(a.read || {}) };
     out.days = { ...(b.days || {}) };
     for (const [d, n] of Object.entries(a.days || {})) out.days[d] = Math.max(n || 0, out.days[d] || 0);
+    // Reviews: the latest answer for each idea wins. Badges: keep them all, with the first day earned.
+    out.review = { ...(b.review || {}) };
+    for (const [id, x] of Object.entries(a.review || {})) {
+      const y = out.review[id], ok = !!(x.ok || y?.ok);
+      out.review[id] = { ...(!y || x.last > y.last || (x.last === y.last && x.n >= y.n) ? x : y), ok };
+    }
+    out.reviewDays = { ...(b.reviewDays || {}) };
+    for (const [d, n] of Object.entries(a.reviewDays || {})) out.reviewDays[d] = Math.max(n || 0, out.reviewDays[d] || 0);
+    out.badges = { ...(b.badges || {}) };
+    for (const [id, d] of Object.entries(a.badges || {})) if (!out.badges[id] || d < out.badges[id]) out.badges[id] = d;
     out.stash = { ...(b.stash || {}) };
     for (const [k, arr] of Object.entries(a.stash || {})) out.stash[k] = unionArr(arr, out.stash[k]);
     out.mine = unionById(a.mine, b.mine);
@@ -2668,6 +2685,181 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     ];
   }
 
+  // ---------- daily review: a minute of remembering ideas you read before ----------
+  // S.review[id] = { n: times remembered in a row, due: day, last: day, ok: true once remembered }.
+  // Remembered ideas come back after a longer and longer gap; forgotten ones come back tomorrow.
+  const REVIEW_SIZE = 3, REVIEW_GAPS = [3, 7, 16, 35, 90, 180];
+  const reviewedToday = () => S.reviewDays?.[today()] || 0;
+  function reviewItems() {
+    const room = REVIEW_SIZE - reviewedToday();
+    if (room <= 0) return [];
+    const t = today(), byId = new Map(allIdeas().map(i => [i.id, i])), kept = new Set(Object.values(S.stash).flat());
+    const again = [], fresh = [];
+    for (const [id, day] of Object.entries(S.read)) {
+      const item = byId.get(id), r = S.review[id];
+      if (!item || id.startsWith("news-")) continue;
+      if (r) { if (r.due <= t) again.push({ item, k: r.due }); }
+      else if (day !== t) fresh.push({ item, k: hash(id + t) + (kept.has(id) ? 0 : 5e9) }); // stashed ideas first
+    }
+    const pick = (list) => list.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).map(x => x.item);
+    return [...pick(again), ...pick(fresh)].slice(0, room);
+  }
+  function gradeReview(id, ok) {
+    const t = today(), old = S.review[id] || { n: 0 }, n = ok ? old.n + 1 : 0;
+    S.review[id] = { n, due: dayKey(ok ? REVIEW_GAPS[Math.min(n, REVIEW_GAPS.length) - 1] : 1), last: t, ok: ok || !!old.ok };
+    S.reviewDays = { ...S.reviewDays, [t]: reviewedToday() + 1 };
+    track("reviews"); if (ok) track("reviewsOk");
+    save(); checkBadges();
+  }
+  function reviewCard() {
+    const n = reviewItems().length;
+    if (!n) return null;
+    return h("button", { class: "review-card", onclick: openReview },
+      h("span", { class: "review-ico" }, icon("recall")),
+      h("span", { class: "review-text" }, h("b", null, "Do you still remember?"),
+        h("span", null, `${n} ${n === 1 ? "idea" : "ideas"} you read before · 1 min`)),
+      icon("right"));
+  }
+  function openReview() {
+    const items = reviewItems();
+    if (!items.length) { toast("Nothing to review yet. Ideas you read today come back tomorrow."); return; }
+    let at = 0, shown = false, right = 0;
+    const back = document.body.style.overflow;
+    const root = h("div", { class: "focus review", role: "dialog", "aria-modal": "true", "aria-label": "Daily review" });
+    const close = () => { root.remove(); document.removeEventListener("keydown", onKey); document.body.style.overflow = back; render(); celebrate(); };
+    const onKey = (e) => { if (e.key === "Escape" && !document.querySelector(".scrim, .deeper")) close(); };
+    const grade = (ok) => { if (!shown) return; gradeReview(items[at].id, ok); if (ok) right++; buzz(10); at++; shown = false; draw(); };
+    const draw = () => {
+      const item = items[at];
+      const top = h("div", { class: "focus-top" },
+        h("button", { class: "round-btn", "aria-label": "Close review", onclick: close }, icon("close")),
+        h("div", { class: "focus-progress", role: "img", "aria-label": `${Math.min(at, items.length)} of ${items.length} reviewed` }, items.map((_, i) => h("i", { class: i < at ? "done" : null }))));
+      if (!item) {
+        const missed = items.length - right;
+        root.replaceChildren(top, h("div", { class: "focus-stage" }, h("div", { class: "focus-done" },
+          h("div", { class: "big", tabindex: "-1" }, `${right} of ${items.length}`),
+          h("p", { class: "lede", style: "margin:0;text-align:center" }, missed
+            ? `${right ? "Nice work. " : ""}${missed === 1 ? "The one you missed comes" : `The ${missed} you missed come`} back tomorrow. That's how ideas stick.`
+            : "You remembered every one. They'll come back in a few days, then less and less often."),
+          unreadPool(new Set()).length ? h("button", { class: "btn", onclick: () => { close(); if (!document.querySelector(".scrim")) openIdeas(); } }, "Read new ideas", icon("arrowRight")) : null,
+          h("button", { class: "btn ghost", onclick: close }, "Back to home"))));
+        root.querySelector(".big").focus();
+        return;
+      }
+      root.replaceChildren(top,
+        h("div", { class: "focus-stage" }, h("article", { class: "focus-card" },
+          h("div", { class: "eyebrow" }, item.topic, item.sub ? h("span", { class: "sub-tag" }, "› " + item.sub) : null),
+          h("h3", { tabindex: "-1" }, item.title),
+          shown ? h("p", null, item.body) : h("p", { class: "review-ask" }, "What was the idea? Say it in your own words, then check."),
+          shown && item.source ? h("div", { class: "source", style: "white-space:normal" }, item.source) : null)),
+        h("div", { class: "review-actions" }, shown
+          ? [h("button", { class: "btn ghost", onclick: () => grade(false) }, "I'd forgotten"), h("button", { class: "btn", onclick: () => grade(true) }, icon("check"), "I remembered")]
+          : h("button", { class: "btn", onclick: () => { shown = true; draw(); } }, "Show the idea")));
+      root.querySelector("h3").focus({ preventScroll: true });
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    document.body.append(root); draw();
+  }
+
+  // ---------- badges: for reading, finishing and remembering, never for just opening the app ----------
+  // S.badges[id] = the day it was earned. Once earned, a badge stays.
+  const TOPIC_GOAL = 25;
+  const badge = (id, kind, need, name, what) => ({ id, kind, need, name, what });
+  const BADGES = [
+    badge("read-10", "read", 10, "Curious mind", "10 ideas read"), badge("read-50", "read", 50, "Regular reader", "50 ideas read"),
+    badge("read-100", "read", 100, "Hundred club", "100 ideas read"), badge("read-250", "read", 250, "Deep reader", "250 ideas read"),
+    badge("book-1", "book", 1, "First book", "1 book finished"), badge("book-5", "book", 5, "Bookshelf", "5 books finished"),
+    badge("recall-5", "recall", 5, "It's sticking", "5 ideas remembered in review"), badge("recall-20", "recall", 20, "Sharp memory", "20 ideas remembered in review"),
+    badge("recall-50", "recall", 50, "Never forgets", "50 ideas remembered in review")
+  ];
+  const topicBadge = (t) => badge("topic-" + t, "topic", TOPIC_GOAL, `${t} explorer`, `${TOPIC_GOAL} ideas read in ${t}`);
+  const rememberedCount = () => Object.values(S.review).filter(r => r.ok).length;
+  function badgeStatus() {
+    const byId = new Map(allIdeas().map(i => [i.id, i])), topics = {}; let read = 0;
+    for (const id of Object.keys(S.read)) {
+      if (id.startsWith("news-")) continue;
+      read++;
+      const t = byId.get(id)?.topic; if (t) topics[t] = (topics[t] || 0) + 1;
+    }
+    const have = { read, book: Object.keys(S.booksDone).length, recall: rememberedCount() };
+    const earnedTopics = Object.keys(S.badges).filter(k => k.startsWith("topic-")).map(k => k.slice(6));
+    const all = [...BADGES, ...new Set([...Object.keys(topics), ...earnedTopics])].map(b => typeof b === "string" ? topicBadge(b) : b);
+    return all.map(b => ({ ...b, have: b.kind === "topic" ? topics[b.id.slice(6)] || 0 : have[b.kind], day: S.badges[b.id] || null }));
+  }
+  let newBadges = []; // earned but not shown yet
+  function checkBadges(quiet) {
+    const got = badgeStatus().filter(b => !b.day && b.have >= b.need);
+    if (!got.length) return 0;
+    for (const b of got) { S.badges[b.id] = today(); track("badges"); }
+    save();
+    if (!quiet) { newBadges.push(...got); setTimeout(celebrate, 350); }
+    return got.length;
+  }
+  const medal = (b, off) => h("span", { class: `medal ${b.kind}${off ? " off" : ""}`, "aria-hidden": "true" }, String(b.need));
+  // Waits until the reader and any other sheet are closed, so it never interrupts reading.
+  function celebrate() {
+    if (!newBadges.length || document.querySelector(".focus, .scrim, .deeper")) return;
+    const list = newBadges; newBadges = [];
+    openBadges(list, list.length === 1 ? "You earned a badge" : `You earned ${list.length} badges`);
+    buzz([15, 30, 15]);
+  }
+  function openBadges(list, title) {
+    const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); render(); };
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } },
+      h("div", { class: "sheet badge-sheet", role: "dialog", "aria-modal": "true", "aria-label": title },
+        h("h4", null, title),
+        list.map(b => h("div", { class: "badge-won" }, medal(b), h("div", null, h("b", null, b.name), h("span", null, b.what)),
+          IN_CLAUDE ? null : h("button", { class: "icon-btn only", "aria-label": `Share the ${b.name} badge`, onclick: () => shareBadge(b) }, icon("share")))),
+        h("button", { class: "btn block", onclick: close }, "Done")));
+    document.body.append(scrim); document.addEventListener("keydown", esc);
+    scrim.querySelector(".btn.block").focus({ preventScroll: true });
+  }
+  const MEDAL_COLOURS = { read: ["#ffe15a", "#2a2405"], book: ["#8ea2ff", "#0e1430"], recall: ["#5fd19c", "#08301e"], topic: ["#fb923c", "#331502"] };
+  async function badgeImage(b) {
+    try { await Promise.all(['800 72px "Bricolage Grotesque"', '400 40px "Source Serif 4"'].map(f => document.fonts.load(f))); } catch (e) {}
+    const W = 1080, c = document.createElement("canvas"); c.width = c.height = W;
+    const ctx = c.getContext("2d"), [fill, ink] = MEDAL_COLOURS[b.kind], sans = '"Bricolage Grotesque", "Segoe UI", sans-serif';
+    ctx.fillStyle = "#18223a"; ctx.fillRect(0, 0, W, W);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(W / 2, 390, 190, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink; ctx.globalAlpha = .25; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(W / 2, 390, 164, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = ink; ctx.font = `800 150px ${sans}`; ctx.fillText(String(b.need), W / 2, 398);
+    let size = 84; do { ctx.font = `800 ${size}px ${sans}`; size -= 4; } while (ctx.measureText(b.name).width > W - 160 && size > 40);
+    ctx.fillStyle = "#ffffff"; ctx.fillText(b.name, W / 2, 700);
+    ctx.fillStyle = "#e8ebf3"; ctx.font = '400 42px "Source Serif 4", Georgia, serif'; ctx.fillText(b.what, W / 2, 785);
+    ctx.fillStyle = "#ffe15a"; ctx.font = `800 36px ${sans}`; ctx.fillText("kernelreads.com", W / 2, 960);
+    return await new Promise(r => c.toBlob(r, "image/png"));
+  }
+  async function shareBadge(b) {
+    const blob = await badgeImage(b).catch(() => null);
+    if (!blob) { toast("Couldn't make an image on this device."); return; }
+    const file = new File([blob], `kernel-badge-${b.kind}-${b.need}.png`, { type: "image/png" });
+    track("shares");
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: `I earned "${b.name}" on Kernel: ${b.what}. ${APP_URL}` }); return; }
+      catch (e) { if (e?.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob);
+    h("a", { href: url, download: file.name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast("Badge image saved");
+  }
+  // Progress page: everything earned, then the badges you're closest to.
+  function badgeSection() {
+    const all = badgeStatus(), won = all.filter(b => b.day).sort((a, b) => b.day.localeCompare(a.day));
+    const seen = new Set(), next = all.filter(b => !b.day).sort((a, b) => b.have / b.need - a.have / a.need)
+      .filter(b => { const k = b.kind; if (seen.has(k)) return false; seen.add(k); return true; }); // one of each kind
+    return [
+      h("h2", { class: "sub" }, "Badges", won.length ? h("span", { class: "hint badge-count" }, `${won.length} earned`) : null),
+      won.length ? h("div", { class: "badge-grid" }, won.map(b => h("button", { class: "medal-tile", onclick: () => openBadges([b], "Your badge") }, medal(b), h("b", null, b.name), h("span", null, b.what)))) : null,
+      next.length ? h("div", { class: "badge-next" }, h("span", { class: "hint" }, "Next up"), next.map(b => h("div", { class: "badge-row" }, medal(b, true),
+        h("div", null, h("b", null, b.name), h("span", null, b.what), h("div", { class: "track" }, h("span", { style: `width:${Math.min(100, b.have / b.need * 100)}%` }))),
+        h("em", null, `${Math.min(b.have, b.need)}/${b.need}`)))) : null
+    ];
+  }
+
   // ---------- first run ----------
   // New people go straight into reading: no setup screens. After 3 ideas (or when they close the reader) one
   // question asks which topics they'd like more of. The daily goal and news brief can be changed in Settings.
@@ -2784,6 +2976,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   else if (readId && S.onboarded) openFromNudge(readId);
   else firstSheet();
   updateInboxBadges();
+  // Badges for reading done before badges existed: a quiet note, not a pop-up.
+  libReady.then(() => { const n = checkBadges(true); if (n) { render(); if (!document.querySelector(".scrim, .focus")) toast(`You've already earned ${n} ${n === 1 ? "badge" : "badges"}. See Progress.`); } });
   hitOpen(); checkNudge();
   navigator.serviceWorker?.addEventListener("message", (e) => { if (typeof e.data?.kernelRead === "string") openFromNudge(e.data.kernelRead); });
   trackOpen(); trackBookView(current()); loadBrief(); loadDrops(); loadAccountsStatus(); syncNow(); refreshMe(); loadUsage(); loadInbox();

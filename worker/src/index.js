@@ -166,7 +166,7 @@ async function handleFeedback(req, env, ctx) {
 
 // Usage counts. Only whitelisted counters (numbers) are kept: no titles, text or names. Stored under the
 // invite code, or "acct:<account id>" for people who signed in without one (never the email address).
-const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "moreLike", "lessLike", "bookOk", "bookUnknown", "bookRefused", "bookLimit", "bookNoInvite", "bookFailed", "deeper", "rabbitHole", "homeNews", "homeIdeas", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet"];
+const STAT_KEYS = ["opens", "newsRead", "newsClicks", "ideaFromNews", "newsOptIn", "newsOptOut", "newsLess", "moreLike", "lessLike", "bookOk", "bookUnknown", "bookRefused", "bookLimit", "bookNoInvite", "bookFailed", "deeper", "rabbitHole", "homeNews", "homeIdeas", "ideasRead", "chapterReads", "readerSessions", "libBookViews", "ownBookViews", "booksFinished", "stashes", "shares", "goalMet", "reviews", "reviewsOk", "badges"];
 const isDay = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function handleStats(req, env) {
