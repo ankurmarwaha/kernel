@@ -30,6 +30,7 @@ import { handleAccounts, sessionFrom } from "./accounts.js";
 import { handleShare } from "./share.js";
 import { handleNudge, runNudges } from "./nudge.js";
 import { handleHit } from "./hits.js";
+import { emailFeedback } from "./feedback.js";
 import { resolveCaller, charge, usageFor, sharedKey } from "./access.js";
 
 const MODEL = "claude-opus-5-5";
@@ -132,7 +133,7 @@ async function handleClaude(req, env) {
   return json(req, env, 200, { text });
 }
 
-async function handleFeedback(req, env) {
+async function handleFeedback(req, env, ctx) {
   // Anyone can write in. Notes are kept under the invite code, "acct:<account id>", or "visitor".
   let invite = req.headers.get("X-Kernel-Invite") || "", ipKey = null, sent = 0;
   if (!validInvite(env, invite)) {
@@ -159,6 +160,7 @@ async function handleFeedback(req, env) {
   // The random part keeps two notes sent in the same moment apart.
   await env.USAGE.put(`fb:${entry.at}:${crypto.randomUUID().slice(0, 8)}:${invite}`, JSON.stringify(entry), { expirationTtl: 60 * 60 * 24 * 180 });
   if (ipKey) await env.USAGE.put(ipKey, String(sent + 1), { expirationTtl: 60 * 60 * 48 });
+  ctx.waitUntil(emailFeedback(env, entry).then(r => console.log("feedback email", r)).catch(e => console.error("feedback email failed", e?.code || "", String(e?.message || e).slice(0, 200))));
   return json(req, env, 200, { ok: true });
 }
 
@@ -222,7 +224,7 @@ export default {
       const caller = await resolveCaller(req, env, validInvite);
       return caller ? json(req, env, 200, await usageFor(env, caller)) : fail(req, env, 401, "signed_out", "Sign in to see your usage.");
     }
-    if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env);
+    if (req.method === "POST" && url.pathname === "/feedback") return handleFeedback(req, env, ctx);
     if (req.method === "POST" && url.pathname === "/stats") return handleStats(req, env);
 
     // Visit totals and daily nudges (see hits.js and nudge.js).

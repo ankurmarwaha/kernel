@@ -43,6 +43,7 @@ ALLOWED_ORIGINS = "https://kernelreads.com,https://www.kernelreads.com,https://a
 # Secrets are set with wrangler, never written in this file:
 #   npx wrangler secret put ANTHROPIC_API_KEY
 #   npx wrangler secret put ADMIN_TOKEN
+#   npx wrangler secret put FEEDBACK_EMAIL (optional: where new feedback is emailed)
 #   npx wrangler secret put RESEND_API_KEY (Resend "Sending access" key, for sign-in code emails)
 #   npx wrangler secret put INVITE_CODES   (comma-separated; kept secret because this repo is public)
 

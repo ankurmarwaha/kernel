@@ -79,6 +79,10 @@ The app sends counts only: no titles, notes or anything typed. They're linked to
 - **Go deeper explainers:** `POST /v1/deeper`, written once per idea and cached for everyone. To pre-write them for the whole library (about $3–5 the first time): `node prewrite-deeper.mjs`.
 - `library/samples.json` is the server's copy of the 32 sample ideas in `app.js`. Keep them in step if you edit the samples.
 
+## Get feedback by email
+
+Run `npx.cmd wrangler secret put FEEDBACK_EMAIL` and paste your address. Each new note is then emailed to you, up to 20 a day; all notes stay in the report. To stop, run `npx.cmd wrangler secret delete FEEDBACK_EMAIL`.
+
 ## Read feedback and usage with the admin password
 ```powershell
 $h = @{ Authorization = "Bearer YOUR_ADMIN_TOKEN" }

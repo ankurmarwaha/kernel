@@ -48,7 +48,7 @@ const canSend = (env) => !!(env.RESEND_API_KEY || env.EMAIL);
 const isOpen = (env) => env.ACCOUNTS_OPEN === "1" && canSend(env);
 
 // Sends one email. Throws { code } on failure; code "daily_limit" when the provider's quota is used up.
-async function sendMail(env, { to, subject, text, html }) {
+export async function sendMail(env, { to, subject, text, html }) {
   const from = env.MAIL_FROM || "hello@kernelreads.com";
   if (env.RESEND_API_KEY) {
     const r = await fetch("https://api.resend.com/emails", {
