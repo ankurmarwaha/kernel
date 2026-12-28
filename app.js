@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "27 · 28 Dec 2026";
+  const APP_VERSION = "28 · 28 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -1914,7 +1914,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   // ---------- feedback ----------
   function openFeedback(where) {
-    let rating = "";
+    let rating = "", sending = false;
+    const canSend = !IN_CLAUDE && !!BETA_SERVER; // no invite code or account needed
     const close = () => { scrim.remove(); document.removeEventListener("keydown", esc); };
     const esc = (e) => { if (e.key === "Escape") close(); };
     const status = h("div", { class: "status", role: "status", style: "margin:0" });
@@ -1924,15 +1925,17 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     drawRatings();
     const text = h("textarea", { id: "fbText", placeholder: "What did you like? What was confusing? What would you pay for?", style: "min-height:120px", maxlength: "4000" });
     const send = async () => {
+      if (sending) return;
       const body = { rating, text: text.value.trim(), where, view: current(), at: new Date().toISOString(), books: S.books.length, read: Object.keys(S.read).length, streak: liveStreak() };
       if (!body.text && !body.rating) { status.textContent = "Pick a rating or write a note first."; status.className = "status err"; return; }
-      if (BETA_SERVER && S.inviteCode) {
-        status.className = "status"; status.textContent = "Sending…";
+      if (canSend) {
+        sending = true; status.className = "status"; status.textContent = "Sending…";
         try {
-          const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/feedback", { method: "POST", headers: { "Content-Type": "application/json", "X-Kernel-Invite": S.inviteCode }, body: JSON.stringify(body) });
-          if (!r.ok) throw new Error(String(r.status));
+          const r = await fetch(BETA_SERVER.replace(/\/$/, "") + "/feedback", { method: "POST", headers: aiHeaders(), body: JSON.stringify(body) });
+          if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(), { say: j?.error?.message }); }
           close(); toast("Thanks! Your feedback was sent."); return;
-        } catch (e) { status.className = "status err"; status.textContent = "Couldn't send it. Copy it instead and message it to the person who invited you."; }
+        } catch (e) { status.className = "status err"; status.textContent = (e.say || "Couldn't reach the server. Check your connection.") + " Your note is still here, so you can try again."; return; }
+        finally { sending = false; }
       }
       const plain = `Kernel feedback\nRating: ${body.rating || "-"}\n${body.text}`;
       try { await navigator.clipboard.writeText(plain); status.className = "status"; status.textContent = "Copied. Paste it into a message to the person who invited you."; }
@@ -1943,7 +1946,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("h4", null, "How is Kernel so far?"), ratings,
         h("label", { class: "field", for: "fbText", style: "margin:0" }, "Your thoughts", text),
         status,
-        h("button", { class: "btn block", onclick: send }, BETA_SERVER && S.inviteCode ? "Send feedback" : "Copy feedback"),
+        h("button", { class: "btn block", onclick: send }, canSend ? "Send feedback" : "Copy feedback"),
         h("button", { class: "btn ghost block", onclick: close }, "Cancel")));
     document.body.append(scrim); document.addEventListener("keydown", esc);
     setTimeout(() => text.focus(), 50);
@@ -2152,6 +2155,10 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   // ---------- moving to kernelreads.com ----------
   // Old address: upload this device's data (never the API key) to the beta server and get an 8-letter code.
   // New address: open kernelreads.com/#move-CODE, or type the code in Settings, to bring the data across.
+  // An icon can't change the address it opens, so the old one remembers that its owner has moved and stops asking.
+  const MOVED_KEY = "kernel-moved"; // "yes" once a code was made, "hidden" once the note was closed
+  const movedState = () => { try { return localStorage.getItem(MOVED_KEY) || ""; } catch (e) { return ""; } };
+  const setMoved = (v) => { try { localStorage.setItem(MOVED_KEY, v); } catch (e) {} render(); };
   const MOVE_URL = BETA_SERVER.replace(/\/$/, "") + "/v1/move";
   async function moveOut() {
     const { apiKey, ...rest } = S;
@@ -2162,6 +2169,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       const r = await fetch(MOVE_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.code) throw new Error(j?.error?.message || "Couldn't make a move code.");
+      if (movedState() !== "hidden") setMoved("yes");
       showMoveCode(j.code);
     } catch (e) { toast(e.message && e.message.length < 120 ? e.message : "Couldn't reach the server. Check your connection and try again."); }
   }
@@ -2173,10 +2181,20 @@ Give 4 to 6 sections that follow the order of the chapter.`;
       h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Move to kernelreads.com" },
         h("h4", null, "Your move code"),
         h("p", { style: "margin:0;font-family:var(--f-mono);font-size:28px;letter-spacing:.12em;text-align:center" }, code),
-        h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Tap the button to open Kernel at its new address with your stashes, streak, books and invite code. The code works for 7 days."),
-        h("a", { class: "btn block", href: link, target: "_blank", rel: "noopener" }, "Open kernelreads.com"),
-        isIOS() ? h("p", { class: "hint", style: "margin:0;font-size:14px" }, "On iPhone: when it opens in Safari, tap Share, then Add to Home Screen. If the new icon starts empty, open Settings → Moving from the old address and type the code. Then you can delete the old Kernel icon.") : null,
-        h("button", { class: "btn ghost block", onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code copied"); } catch (e) { toast(code); } } }, "Copy code"),
+        isIOS() ? [
+          h("p", { class: "hint", style: "margin:0;font-size:14px" }, "This icon always opens the old address, so you need a new one:"),
+          h("ol", { class: "points", style: "font-family:var(--f-display);font-size:15px" },
+            h("li", null, "Copy the code above."),
+            h("li", null, "Open Safari and go to kernelreads.com."),
+            h("li", null, "Tap Share, then Add to Home Screen."),
+            h("li", null, "Open the new icon. In Settings, find “Moving from the old address?” and paste the code."),
+            h("li", null, "Once you see your stashes and streak there, delete this old icon.")),
+          h("p", { class: "hint", style: "margin:0;font-size:14px" }, "The code works for 7 days.")
+        ] : [
+          h("p", { class: "hint", style: "margin:0;font-size:14px" }, "Tap the button to open Kernel at its new address with your stashes, streak, books and invite code. Add that page to your home screen and delete this old icon. The code works for 7 days."),
+          h("a", { class: "btn block", href: link, target: "_blank", rel: "noopener" }, "Open kernelreads.com")
+        ],
+        h("button", { class: "btn block" + (isIOS() ? "" : " ghost"), onclick: async () => { try { await navigator.clipboard.writeText(code); toast("Code copied"); } catch (e) { toast(code); } } }, "Copy code"),
         h("button", { class: "btn ghost block", onclick: close }, "Close")));
     document.body.append(scrim);
   }
@@ -2206,11 +2224,19 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     return m[1];
   }
   function movedBanner() {
-    if (!OLD_HOST || IN_CLAUDE) return null;
+    if (!OLD_HOST || IN_CLAUDE || movedState() === "hidden") return null;
+    if (movedState()) return h("div", { class: "notice", style: "display:grid;gap:10px;margin-bottom:14px" },
+      h("b", null, "This is the old Kernel icon"),
+      h("span", null, "It can't get daily nudges. Add kernelreads.com to your home screen, then delete this one."),
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: moveOut }, "Show me how"),
+        h("button", { class: "btn ghost", onclick: () => setMoved("hidden") }, "Don't show again")));
     return h("div", { class: "notice", style: "display:grid;gap:10px;margin-bottom:14px" },
       h("b", null, "Kernel has a new home: kernelreads.com"),
       h("span", null, "This address will stop working soon. Move your stashes, streak and books across in one tap."),
-      h("div", { class: "row" }, h("button", { class: "btn", onclick: moveOut }, "Move my data")));
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: moveOut }, "Move my data"),
+        h("button", { class: "btn ghost", onclick: () => setMoved("yes") }, "I've already moved")));
   }
   function moveSettings() {
     if (IN_CLAUDE) return null;
@@ -2569,7 +2595,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("h3", null, "Appearance"),
         seg([["system", "Auto"], ["light", "Light"], ["dark", "Dark"]], S.theme, v => S.theme = v)),
       h("section", { class: "group" },
-        h("h3", null, "Beta feedback"),
+        h("h3", null, "Feedback"),
         h("span", { class: "hint" }, "Kernel is in beta. Tell us what you like, what's confusing and what you'd pay for."),
         h("div", null, h("button", { class: "btn", onclick: () => openFeedback("settings") }, "Send feedback"))),
       IN_CLAUDE ? null : h("section", { class: "group" },
@@ -2735,7 +2761,7 @@ Give 4 to 6 sections that follow the order of the chapter.`;
         h("ol", { class: "points", style: "font-family:var(--f-display);font-size:15px" },
           h("li", null, "Open Books and read one summary from the Kernel library. The Intelligent Investor and Atomic Habits also have chapter guides."),
           h("li", null, "Tap Read on the feed to swipe through today's ideas."),
-          h("li", null, "Tap the Beta button at the top any time to tell us what you think.")),
+          h("li", null, "Tap Feedback at the top any time to tell us what you think.")),
         h("p", { class: "hint", style: "margin:0" }, "Everything, including paid-to-be features like chapter deep dives, is unlocked during the beta."),
         statsActive() ? h("p", { class: "hint", style: "margin:0" }, "To help improve Kernel, the app sends simple counts (like app opens and ideas read, never titles or anything you type), linked to your invite code or account. You can turn this off in Settings.") : null,
         h("a", { class: "btn block", href: "#books", onclick: close }, "Explore the library"),

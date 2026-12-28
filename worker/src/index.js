@@ -3,7 +3,7 @@
 //
 // Routes
 //   POST /v1/claude        { kind, prompt }  header X-Kernel-Invite   -> { text }
-//   POST /feedback         { rating, text, ... } header X-Kernel-Invite -> { ok: true }
+//   POST /feedback         { rating, text, ... } invite or account optional -> { ok: true }
 //   /v1/share, /v1/idea/<id>, /v1/shared/<code>, /v1/send, /v1/inbox     (sharing: see share.js)
 //   /v1/auth/*, /v1/me, /v1/sync                                            (accounts: see accounts.js)
 //   POST /v1/move          { data }  -> { code }; GET /v1/move/<code> -> { data }  (move to kernelreads.com)
@@ -133,10 +133,19 @@ async function handleClaude(req, env) {
 }
 
 async function handleFeedback(req, env) {
-  const invite = req.headers.get("X-Kernel-Invite") || "";
-  if (!validInvite(env, invite)) return fail(req, env, 401, "invite_invalid", "Unknown invite code.");
+  // Anyone can write in. Notes are kept under the invite code, "acct:<account id>", or "visitor".
+  let invite = req.headers.get("X-Kernel-Invite") || "", ipKey = null, sent = 0;
+  if (!validInvite(env, invite)) {
+    const s = await sessionFrom(req, env);
+    invite = s ? `acct:${s.user.id}` : "visitor";
+    ipKey = `fbip:${today()}:${req.headers.get("CF-Connecting-IP") || "unknown"}`;
+    sent = Number(await env.USAGE.get(ipKey) || 0);
+    if (sent >= 10) return fail(req, env, 429, "feedback_limit", "That's a lot of feedback for one day, thank you. Please send more tomorrow.");
+  }
+  const raw = await req.text();
+  if (raw.length > 20000) return fail(req, env, 413, "too_big", "That note is too long.");
   let body;
-  try { body = await req.json(); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
+  try { body = JSON.parse(raw); } catch { return fail(req, env, 400, "bad_request", "Send JSON."); }
   const entry = {
     invite,
     rating: String(body?.rating || "").slice(0, 40),
@@ -147,7 +156,9 @@ async function handleFeedback(req, env) {
     at: new Date().toISOString()
   };
   if (!entry.text && !entry.rating) return fail(req, env, 400, "bad_request", "Empty feedback.");
-  await env.USAGE.put(`fb:${entry.at}:${invite}`, JSON.stringify(entry), { expirationTtl: 60 * 60 * 24 * 180 });
+  // The random part keeps two notes sent in the same moment apart.
+  await env.USAGE.put(`fb:${entry.at}:${crypto.randomUUID().slice(0, 8)}:${invite}`, JSON.stringify(entry), { expirationTtl: 60 * 60 * 24 * 180 });
+  if (ipKey) await env.USAGE.put(ipKey, String(sent + 1), { expirationTtl: 60 * 60 * 48 });
   return json(req, env, 200, { ok: true });
 }
 
