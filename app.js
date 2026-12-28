@@ -16,7 +16,7 @@
   // The beta started at this address. Browsers keep data per address, so people there get a "Move to kernelreads.com" handoff.
   const OLD_HOST = location.hostname === "ankurmarwaha.github.io";
   // Shown at the bottom of Settings so people can tell which version they have. Keep in step with sw.js VERSION.
-  const APP_VERSION = "25 · 27 Dec 2026";
+  const APP_VERSION = "26 · 28 Dec 2026";
 
   // Built-in categories. People can add their own in Settings (stored in S.categories).
   const BASE_TOPICS = ["Investing & Money", "Self-help", "Time management", "Brain & Habits", "Psychology", "Health", "Communication", "Leadership", "Learning", "Creativity"];
@@ -1971,10 +1971,12 @@ Give 4 to 6 sections that follow the order of the chapter.`;
   const NUDGE_TIMES = Array.from({ length: 37 }, (_, i) => `${String(5 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`); // 5:00 to 23:00
   const clock = (t) => { const [a, b] = t.split(":"); return new Date(2026, 0, 1, a, b).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
   const myZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } };
-  // "ok", "install" (iPhone: only works from the home screen), "blocked" or "no"
+  // "ok", "install" (iPhone: only works from the home screen), "readd" (an iPhone icon made by the old installer),
+  // "moved" (the old address), "blocked" or "no"
   function nudgeSupport() {
-    if (IN_CLAUDE || OLD_HOST || !BETA_SERVER || location.protocol === "file:") return "no";
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return isIOS() && !isStandalone() ? "install" : "no";
+    if (OLD_HOST) return "moved";
+    if (IN_CLAUDE || !BETA_SERVER || location.protocol === "file:") return "no";
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return !isIOS() ? "no" : isStandalone() ? "readd" : "install";
     return Notification.permission === "denied" ? "blocked" : "ok";
   }
   const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("Kernel isn't ready for notifications yet. Reload and try again.")), 8000))]);
@@ -2050,6 +2052,8 @@ Give 4 to 6 sections that follow the order of the chapter.`;
     const can = nudgeSupport(), time = S.nudge?.time || "08:00";
     const pick = h("select", { id: "nudgeAt", onchange: (e) => { if (S.nudge) turnOnNudge(e.target.value); } }, NUDGE_TIMES.map(t => h("option", { value: t, selected: t === time }, clock(t))));
     if (can === "install") return h("span", { class: "hint" }, "On iPhone, notifications work once Kernel is on your home screen. Add it (see Install below), open it from there, then come back to this setting.");
+    if (can === "moved") return h("span", { class: "hint" }, "This icon opens Kernel's old address, which can't send nudges. Tap Move my data below, then add kernelreads.com to your home screen and turn the nudge on there.");
+    if (can === "readd") return h("span", { class: "hint" }, "This Kernel icon can't receive notifications. First sign in under Account, or tap Back up, so you keep your reading. Then open kernelreads.com in Safari, tap Share, then “Add to Home Screen”, and turn the nudge on from the new icon. It needs iOS 16.4 or later.");
     if (can === "blocked") return h("span", { class: "hint" }, "Notifications are blocked for Kernel on this device. Allow them in your browser or phone settings, then come back here.");
     if (can === "no") return h("span", { class: "hint" }, "This browser can't show notifications from Kernel. You can add a calendar reminder instead.");
     return [
@@ -2751,5 +2755,16 @@ Give 4 to 6 sections that follow the order of the chapter.`;
 
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    // Phones keep an installed app open in the background for days, so look for a new version each time it's
+    // reopened, and switch to it then. Never while someone is reading, typing or partway through something.
+    let hadWorker = !!navigator.serviceWorker.controller, updated = false, shownAt = Date.now();
+    const inUse = () => document.querySelector(".focus, .scrim, .deeper") || busy || draft.text || preview.length || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+    const switchOver = () => { if (updated && !document.hidden && Date.now() - shownAt < 15000 && !inUse()) { saveNudgeNote(); location.reload(); } };
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker) { updated = true; switchOver(); } hadWorker = true; });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      shownAt = Date.now(); switchOver();
+      navigator.serviceWorker.getRegistration().then(reg => reg?.update()).catch(() => {});
+    });
   }
 })();

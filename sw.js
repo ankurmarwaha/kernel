@@ -1,9 +1,9 @@
 ﻿// Kernel service worker: makes the app open offline.
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = "kernel-v25";
+const VERSION = "kernel-v26";
 const NUDGE = "kernel-nudge"; // what the app leaves for the daily nudge to say (see saveNudgeNote in app.js)
 const SHELL = [
-  "./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest",
+  "./", "./app.css", "./app.js", "./manifest.webmanifest",
   "./library/investing.json", "./library/brain-habits.json", "./library/time-management.json", "./library/self-help.json",
   "./icons/icon-192.png", "./icons/doodles.svg", "./icons/doodles-light.svg", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
 ];
@@ -67,7 +67,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req, { cache: "no-cache" })
         .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); return res; })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+        .catch(() => caches.match(req).then((r) => r || caches.match("./")))
     );
     return;
   }
